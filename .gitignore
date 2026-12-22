@@ -1,0 +1,24 @@
+# Build outputs and local toolchains
+build/
+dist/
+*.exe
+*.pdb
+*.obj
+*.o
+*.res
+*.zip
+.zig-cache/
+zig-out/
+
+# Local state and diagnostics
+State/
+logs/
+*.log
+*Diagnostics*.json
+NativeGuiSettings.json
+
+# Editor and OS files
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini

@@ -1,0 +1,29 @@
+#include <windows.h>
+#include "VersionInfo.h"
+101 ICON "../../Assets/CS2-Launcher.ico"
+1 VERSIONINFO
+FILEVERSION CS2_FILE_VERSION
+PRODUCTVERSION CS2_FILE_VERSION
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "GameCompReady (native C++)\0"
+            VALUE "FileVersion", CS2_FILE_VERSION_TEXT
+            VALUE "InternalName", "GameCompReady\0"
+            VALUE "OriginalFilename", "GameCompReady.exe\0"
+            VALUE "ProductName", "GameCompReady\0"
+            VALUE "ProductVersion", CS2_PRODUCT_VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

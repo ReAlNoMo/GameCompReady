@@ -1,0 +1,8 @@
+#include "TopologyV4Windows.h"
+namespace topologyv4 {
+bool enumerateWindows(std::vector<Display>& output){std::vector<Display> result;DISPLAY_DEVICEW adapter{};adapter.cb=sizeof(adapter);for(DWORD i=0;EnumDisplayDevicesW(nullptr,i,&adapter,0);++i){if((adapter.StateFlags&DISPLAY_DEVICE_ATTACHED_TO_DESKTOP)&&!(adapter.StateFlags&DISPLAY_DEVICE_MIRRORING_DRIVER)){Display d;d.device=adapter.DeviceName;d.primary=(adapter.StateFlags&DISPLAY_DEVICE_PRIMARY_DEVICE)!=0;d.mode.dmSize=sizeof(DEVMODEW);if(!EnumDisplaySettingsW(d.device.c_str(),ENUM_CURRENT_SETTINGS,&d.mode))return false;DISPLAY_DEVICEW child{};child.cb=sizeof(child);for(DWORD j=0;EnumDisplayDevicesW(d.device.c_str(),j,&child,EDD_GET_DEVICE_INTERFACE_NAME);++j){if((child.StateFlags&DISPLAY_DEVICE_ACTIVE)&&child.DeviceID[0]){d.identity=child.DeviceID;break;}child={};child.cb=sizeof(child);}if(d.identity.empty())return false;result.push_back(d);}adapter={};adapter.cb=sizeof(adapter);}if(result.empty())return false;output=std::move(result);return true;}
+static DEVMODEW prepared(const Display& d){DEVMODEW mode=d.mode;mode.dmSize=sizeof(mode);mode.dmDriverExtra=0;mode.dmFields=DM_POSITION|DM_DISPLAYORIENTATION|DM_DISPLAYFLAGS|DM_PELSWIDTH|DM_PELSHEIGHT|DM_BITSPERPEL|DM_DISPLAYFREQUENCY;return mode;}
+LONG testDisplay(const Display& d){auto mode=prepared(d);return ChangeDisplaySettingsExW(d.device.c_str(),&mode,nullptr,CDS_TEST,nullptr);}
+LONG stageDisplay(const Display& d){auto mode=prepared(d);return ChangeDisplaySettingsExW(d.device.c_str(),&mode,nullptr,CDS_UPDATEREGISTRY|CDS_NORESET,nullptr);}
+LONG commitDisplay(){return ChangeDisplaySettingsExW(nullptr,nullptr,nullptr,0,nullptr);}
+}

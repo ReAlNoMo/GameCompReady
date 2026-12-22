@@ -1,0 +1,5 @@
+#pragma once
+#define CS2_FILE_VERSION 1,11,0,0
+#define CS2_FILE_VERSION_TEXT "1.11.0.0"
+#define CS2_PRODUCT_VERSION_TEXT "1.11.0"
+#define CS2_UPDATE_DATE_TEXT "22.12.2026"

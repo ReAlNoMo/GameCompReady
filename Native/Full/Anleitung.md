@@ -1,0 +1,37 @@
+# GameCompReady – Anleitung
+
+Der Anzeigewechsel und die Wiederherstellung wurden auf einem System mit drei Monitoren geprüft. Unterstützte Modi und Monitoranordnungen hängen vom jeweiligen System ab. Die bisherige PowerShell-Version bleibt separat verfügbar.
+
+## Deutsch
+
+Der Launcher startet ausgewählte Programme und bei Bedarf Counter-Strike 2 über Steam. Die native `GameCompReady.exe` benötigt zur Laufzeit keine PowerShell-Skripte. Voraussetzung ist ein Windows-PC mit 64-Bit-Windows; vorgesehen ist Windows 11. Steam, CS2 und weitere gewünschte Programme müssen separat installiert sein.
+
+1. Starte `GameCompReady.exe`. Beim ersten Start sucht der Launcher nach installierten Programmen. Über **Installierte Programme suchen** kannst du die Suche später wiederholen.
+2. Wähle ein Profil und hake die gewünschten Programme an. CS2 aktiviert Steam automatisch. Über die Profil-Symbole kannst du Profile erstellen, speichern und löschen. Mit dem Speichern-Symbol bleibt die Auswahl auch ohne RUN erhalten.
+3. Die Flagge wechselt zwischen Deutsch und Englisch. Fahre mit der Maus über ein Symbol, um seine Bedeutung zu sehen. Unter **Einstellungen** wählst du den Monitor, die Startposition, den Windows-Autostart und das Minimieren in Taskleiste oder Infobereich. Ist der ausgewählte Monitor nicht verfügbar, dient der Hauptmonitor als Fallback.
+4. **RUN** startet die Auswahl. Bereits laufende Programme werden berücksichtigt. Bei ausgewähltem FACEIT Anti-Cheat wartet der Launcher bis zu 30 Sekunden auf den Prozess. Der Launcher prüft anschließend bis zu 10 Sekunden, ob das zugängliche Anti-Cheat-Fenster „Connected“ zeigt. Ist der Status nicht auslesbar, bestätige erst, wenn Anti-Cheat vollständig geladen ist und „Connected“ anzeigt; vorher wird CS2 nicht gestartet. Für das CS2-Spielfenster wartet der Launcher bis zu 180 Sekunden. Status und Fehler erscheinen im Startprotokoll.
+
+Ist **CS2-Auflösung übernehmen** aktiviert, versucht der Launcher vor dem Spielstart, den Windows-Hauptmonitor auf die ermittelte Spielauflösung und eine unterstützte Bildwiederholrate umzustellen. Das kann den Wechsel zwischen Spiel und Desktop beschleunigen. Die vorherige Anzeige und Desktop-Symbolpositionen werden gesichert. Fenster auf Nebenmonitoren werden nach einem Wechsel nach Möglichkeit zurückversetzt; minimierte und maximierte Fenster bleiben dabei ausgespart. Mit **Anzeige zurücksetzen** kannst du die Sicherung wiederherstellen. Der Desktoplink-Button legt einen Launcher-Link und einen Link zum Zurücksetzen an. Bestehende fremde Dateien werden nicht überschrieben; bei einem Namenskonflikt wird ein freier Variantenname verwendet. Der Launcher versucht, die Links auf dem Hauptmonitor zu platzieren und meldet, falls Explorer dies nicht bestätigen kann.
+
+Bei unklarer CS2-Konfiguration, nicht unterstütztem Modus, automatisch angeordneten Desktop-Symbolen oder einer veränderten Monitorkonfiguration kann der Anzeigewechsel beziehungsweise Reset verweigert werden. Beachte die Statusmeldung und prüfe den aktuellen Windows-Anzeigemodus. Ein älterer PowerShell-Anzeigesnapshot wird nicht vom nativen Launcher importiert: Setze ihn zunächst mit der bisherigen PowerShell-Variante zurück. Sichere vorhandene Sicherungsdateien, statt sie bei einem Fehler zu löschen.
+
+Über das Diagnose-Symbol kannst du einen JSON-Bericht speichern. Er enthält unter anderem Windows-, Hardware-, Anzeige-, Programm- und Startstatus sowie Fehlercodes; lokale Ereignisse können enthalten sein. Der Bericht ist zur Weitergabe gedacht: Prüfe seinen Inhalt trotzdem vor dem Teilen. Er wird nicht automatisch versendet und enthält nach Entwurf keine vollständigen Programmpfade oder Zugangsdaten.
+
+Profile und native Einstellungen liegen unter `%LOCALAPPDATA%\CS2-Initializer\NativeGuiSettings.json`; die vorhandene PowerShell-Datei `GuiSettings.json` wird bei fehlenden nativen Einstellungen als Ausgangspunkt eingelesen und nicht überschrieben. Anzeige- und Ereignissicherungen liegen ebenfalls in diesem Benutzerordner. Die EXE kann aus einem beliebigen entpackten Ordner gestartet werden; ein Desktop- oder Autostart-Link verweist auf ihren jeweiligen Speicherort.
+
+## English
+
+The launcher starts selected applications and, optionally, Counter-Strike 2 through Steam. The native `GameCompReady.exe` does not require PowerShell scripts at runtime. It is intended for a 64-bit Windows PC, primarily Windows 11. Install Steam, CS2 and any other desired applications separately.
+
+1. Start `GameCompReady.exe`. Installed applications are detected on first launch. Select **Detect installed apps** to repeat the search later.
+2. Select a profile and check the applications to start. Selecting CS2 also enables Steam. The profile icons create, save and delete profiles. Use the save icon to keep your selection without pressing RUN.
+3. The flag switches between German and English. Hover over an icon to see what it means. In **Settings**, choose the launcher monitor, starting position, Windows startup and whether to minimize to the taskbar or system tray. If the chosen monitor is unavailable, the main display is used as a fallback.
+4. **RUN** starts the selection and recognizes applications already running. If FACEIT Anti-Cheat is selected, the launcher waits up to 30 seconds for its process. The launcher then checks for up to 10 seconds whether the accessible Anti-Cheat window shows “Connected”. If the status cannot be read, confirm only after Anti-Cheat has finished loading and shows “Connected”; CS2 will not start before confirmation. The launcher waits up to 180 seconds for the CS2 game window. The launch log shows status and errors.
+
+When **Apply CS2 resolution** is enabled, the launcher attempts to set the Windows main display to the detected game resolution and a supported refresh rate before launching. This can speed up switching between the game and desktop. The previous display mode and desktop icon positions are saved. The launcher attempts to return displaced windows to secondary displays; minimized and maximized windows are excluded. Use **Restore display** to restore the saved display. The desktop shortcut button creates links for the launcher and display reset. Existing unrelated files are not overwritten; a free alternative name is used. The launcher attempts to place the links on the main display and reports when Explorer cannot confirm the position.
+
+An ambiguous CS2 configuration, unsupported mode, automatically arranged desktop icons or a changed monitor configuration may prevent the display change or restore. Read the status message and check the current Windows display mode. The native launcher does not import an older PowerShell display snapshot: restore that snapshot with the previous PowerShell version first. Preserve existing backup files if an error occurs.
+
+The diagnostics icon saves a JSON report containing Windows, hardware, display, application and launch status, error codes, and possibly locally recorded events. Review it before sharing. It is not sent automatically and is designed to exclude full application paths and credentials.
+
+Profiles and native settings are stored in `%LOCALAPPDATA%\CS2-Initializer\NativeGuiSettings.json`. If native settings do not exist, the existing PowerShell `GuiSettings.json` is read as a starting point and is not overwritten. Display backups and local events are also kept in this per-user directory. The EXE can run from any extracted folder; desktop and startup shortcuts point to its current location.

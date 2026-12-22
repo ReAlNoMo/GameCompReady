@@ -1,0 +1,13 @@
+#include "SettingsDialog.h"
+#include <commctrl.h>
+#include <cassert>
+#include <string>
+
+namespace {
+bool english=false, verified=false;
+struct Search { HWND owner; HWND tooltip=nullptr; };
+BOOL CALLBACK findTooltip(HWND h,LPARAM p){auto& s=*reinterpret_cast<Search*>(p);wchar_t name[80]{};GetClassNameW(h,name,80);if(std::wstring(name)==TOOLTIPS_CLASSW && GetWindow(h,GW_OWNER)==s.owner){s.tooltip=h;return FALSE;}return TRUE;}
+std::wstring tipText(HWND tooltip,HWND dialog,int id){wchar_t text[512]{};TOOLINFOW t{};t.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));t.uFlags=TTF_IDISHWND;t.hwnd=dialog;t.uId=reinterpret_cast<UINT_PTR>(GetDlgItem(dialog,id));t.lpszText=text;SendMessageW(tooltip,TTM_GETTEXTW,0,reinterpret_cast<LPARAM>(&t));return text;}
+void CALLBACK check(HWND,UINT,UINT_PTR timer,DWORD){HWND dialog=FindWindowW(L"CS2LauncherNativeSettings",nullptr);if(!dialog)return;KillTimer(nullptr,timer);Search search{dialog};EnumThreadWindows(GetCurrentThreadId(),findTooltip,reinterpret_cast<LPARAM>(&search));assert(search.tooltip);const wchar_t* de[]={L"Startposition: oben links",L"Startposition: oben rechts",L"Startposition: unten links",L"Startposition: unten rechts"};const wchar_t* en[]={L"Start position: top left",L"Start position: top right",L"Start position: bottom left",L"Start position: bottom right"};for(int i=0;i<4;i++)assert(tipText(search.tooltip,dialog,220+i)==(english?en[i]:de[i]));if(GetDlgItem(dialog,200)){auto text=tipText(search.tooltip,dialog,200);assert(text.find(english?L"Launcher monitor 1":L"Launcher-Monitor 1")!=std::wstring::npos);}for(int id:{101,102,104,103,105,106,107,220,221,222,223}){HWND control=GetDlgItem(dialog,id);assert(control);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(GetPropW(control,L"CS2SettingsHover"));SendMessageW(control,WM_MOUSELEAVE,0,0);assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,FALSE);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,TRUE);}verified=true;PostMessageW(dialog,WM_CLOSE,0,0);}
+}
+int main(){INITCOMMONCONTROLSEX init{sizeof(init),ICC_WIN95_CLASSES};assert(InitCommonControlsEx(&init));HWND owner=CreateWindowExW(0,L"STATIC",L"",WS_OVERLAPPEDWINDOW,0,0,200,100,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);assert(owner);for(int language=0;language<2;language++){english=language!=0;verified=false;profiles::Settings settings;settings.language=english?L"en":L"de";bool autostart=false;assert(SetTimer(nullptr,0,20,check));settingsdialog::show(owner,settings,autostart);assert(verified);}DestroyWindow(owner);}

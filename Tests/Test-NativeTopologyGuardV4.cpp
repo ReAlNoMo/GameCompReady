@@ -1,0 +1,3 @@
+#include "TopologyV4Guard.h"
+#include <cassert>
+int main(){wchar_t root[MAX_PATH]{},tmp[MAX_PATH]{};assert(GetTempPathW(MAX_PATH,root));assert(GetTempFileNameW(root,L"v4g",0,tmp));std::wstring path=tmp;std::wstring mutex=L"Local\\CS2GuardTest-"+std::to_wstring(GetCurrentProcessId());{topologyv4::SessionGuard guard(mutex,{path});assert(guard.status()==topologyv4::GuardStatus::LegacyPresent);}assert(DeleteFileW(tmp));{topologyv4::SessionGuard guard(mutex,{path});assert(guard.status()==topologyv4::GuardStatus::Ready);} {topologyv4::SessionGuard guard(mutex,{L""});assert(guard.status()==topologyv4::GuardStatus::FileAccessError);} }
