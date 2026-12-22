@@ -1,0 +1,43 @@
+name: Fehler melden / Report a problem
+description: Probleme beim Start, bei der Erkennung oder beim Anzeigewechsel melden / Report launch, detection or display issues
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Diese Meldung ist öffentlich. Prüfe deinen Text vor dem Absenden und entferne persönliche Daten, Zugangsdaten und private Pfade. Lass vollständige Diagnoseberichte auf deinem PC.
+
+        This report is public. Review your text and remove personal information, credentials and private paths before submitting. Keep complete diagnostic reports on your PC.
+  - type: input
+    id: version
+    attributes:
+      label: GameCompReady-Version / GameCompReady version
+      description: Die Version steht im Hauptfenster / Find the version in the main window.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Schritte zum Nachstellen / Steps to reproduce
+      description: Nenne bei Bedarf Spiel, Launcher und Edition / Include the game, platform and edition if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Erwartetes und beobachtetes Verhalten / Expected and observed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Geprüfter Protokollauszug / Reviewed log excerpt
+      description: Kopiere nur die zum Fehler gehörenden, geprüften Zeilen aus dem Startprotokoll oder dem lokalen Diagnosebericht / Paste only relevant, reviewed lines from the launch log or the local diagnostics report.
+      render: text
+  - type: checkboxes
+    id: review
+    attributes:
+      label: Veröffentlichung / Publication
+      options:
+        - label: Ich habe meine Angaben für die öffentliche Meldung geprüft / I reviewed my report for public posting.
+          required: true

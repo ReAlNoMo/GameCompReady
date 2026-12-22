@@ -2,6 +2,8 @@
 
 **Get your competitive gaming setup ready from one place.**
 
+[Report a problem / Fehler melden](https://github.com/ReAlNoMo/GameCompReady/issues/new?template=problem-report.yml)
+
 GameCompReady is a native Windows launcher for starting the applications you select, managing reusable profiles and keeping an eye on the launch sequence. Its current game integration is **Counter-Strike 2 via Steam**; the name is game-independent, but other games are not yet supported.
 
 > **Deutsch:** GameCompReady startet ausgewählte Programme und optional CS2 über Steam. Profile, Anzeigewechsel und Diagnosebericht helfen dabei, das Setup für ein Match vorzubereiten. Die aktuelle Spielintegration unterstützt CS2.
@@ -42,6 +44,14 @@ The native executable does not require PowerShell scripts at runtime. Desktop an
 Profiles and native settings are stored for the current user at `%LOCALAPPDATA%\CS2-Initializer\NativeGuiSettings.json`. Display backups and local event records also use this per-user directory. The old and new launcher share this data and cannot run simultaneously. An existing CS2 Launcher startup shortcut is not automatically migrated; disable the old shortcut before enabling GameCompReady startup to prevent conflicts. When native settings are absent, the launcher may read the previous PowerShell `GuiSettings.json` as a starting point without overwriting it.
 
 Diagnostics may include Windows, hardware, display, application and launch status, error codes and local events. They are intended to exclude full application paths and credentials, but inspect a report before sharing it.
+
+## 🐛 Report a problem / Fehler melden
+
+Open the [bug report form](https://github.com/ReAlNoMo/GameCompReady/issues/new?template=problem-report.yml). Include your GameCompReady version, the steps to reproduce the problem, and what you expected to happen. For launch problems, you can paste the relevant, reviewed lines from **Launch log** or your local diagnostics report.
+
+> **Deutsch:** Öffne das [Fehlermeldeformular](https://github.com/ReAlNoMo/GameCompReady/issues/new?template=problem-report.yml). Gib die Version, die Schritte zum Nachstellen und das erwartete Verhalten an. Bei Startproblemen kannst du die relevanten, geprüften Zeilen aus dem **Startprotokoll** oder dem lokalen Diagnosebericht einfügen.
+
+Issues and their attachments are public. Remove personal data and keep the full diagnostics export on your device.
 
 ## 🛠️ Source and build
 
