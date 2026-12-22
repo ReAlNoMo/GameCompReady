@@ -9,6 +9,9 @@ int main() {
  HWND window=CreateWindowExW(0,cls.lpszClassName,L"test",WS_OVERLAPPEDWINDOW,0,0,856,1000,nullptr,nullptr,instance,nullptr);assert(window);
  {
   gui::View view;view.create(window,instance);view.layout(856,1000);
+  // Profile label is translated and highlighted; combo matches the profile name field height.
+  for(bool en:{false,true}){view.setLanguage(en);HWND label=FindWindowExW(window,nullptr,L"STATIC",en?L"Profile:":L"Profil:");assert(label);HDC dc=GetDC(label);view.controlColor(dc,label);assert(GetTextColor(dc)==RGB(255,159,69));ReleaseDC(label,dc);}
+  {RECT combo{},edit{};assert(GetWindowRect(GetDlgItem(window,gui::Profile),&combo));assert(GetWindowRect(GetDlgItem(window,gui::ProfileName),&edit));assert(combo.bottom-combo.top==edit.bottom-edit.top);}
   // The profile controls track hover and clear it on leave and disable.
   for(int id:{gui::Profile,gui::ProfileName}){HWND control=GetDlgItem(window,id);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(hover::actionHot(control));SendMessageW(control,WM_MOUSELEAVE,0,0);assert(!hover::actionHot(control));EnableWindow(control,FALSE);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(!hover::actionHot(control));EnableWindow(control,TRUE);}
   // Verify the resolution card's actual parent rendering changes and resets on hover.
