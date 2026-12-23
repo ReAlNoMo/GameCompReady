@@ -16,7 +16,7 @@ $cases = @(
     @{Name='DisplayIdentityLive'; Sources=@('Native/Full/Display.cpp','Native/Full/DisplayState.cpp')},
     @{Name='DisplayState'; Sources=@('Native/Full/DisplayState.cpp')},
     @{Name='IconSnapshot'; Sources=@('Native/Full/DesktopIcons.cpp')},
-    @{Name='GuiHeadless'; Sources=@('Native/Full/Gui.cpp','Native/Full/LogView.cpp','Native/Full/CheckboxStyle.cpp','Native/Full/LegacyActionIcons.cpp','Native/Full/HoverTracking.cpp')},
+    @{Name='GuiHeadless'; Sources=@('Native/Full/Gui.cpp','Native/Full/LogView.cpp','Native/Full/CheckboxStyle.cpp','Native/Full/UiIcons.cpp','Native/Full/HoverTracking.cpp')},
     @{Name='HoverTracking'; Sources=@('Native/Full/HoverTracking.cpp')},
     @{Name='SettingsTooltips'; Sources=@('Native/Full/SettingsDialog.cpp')},
     @{Name='LauncherGeometry'; Sources=@('Native/Full/LauncherGeometry.cpp')},

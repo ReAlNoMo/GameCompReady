@@ -61,4 +61,4 @@ See the [user guide](Native/Full/Anleitung.md) for additional details and displa
 
 ## 📄 License and acknowledgements
 
-GameCompReady source is provided under the [MIT License](LICENSE). Third-party icon paths use Lucide/Feather artwork; see the bundled [Lucide license notice](Hilfe/Lizenzen/Lucide.txt). Steam, Counter-Strike 2, FACEIT, Discord, TeamSpeak and other third-party names and marks belong to their respective owners; this project is independent of those providers.
+GameCompReady source is provided under the [MIT License](LICENSE). The launcher draws its action icons from project-owned artwork. Steam, Counter-Strike 2, FACEIT, Discord, TeamSpeak and other third-party names and marks belong to their respective owners; this project is independent of those providers.
