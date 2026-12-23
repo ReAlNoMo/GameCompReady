@@ -2,7 +2,7 @@
 
 [English](Guide.md)
 
-GameCompReady ist für Competitive Gaming ausgelegt. Im Mittelpunkt stehen FACEIT und Counter-Strike 2. Ein Profil verbindet dein Spiel mit dem Sprachchat und den Windows-Werkzeugen, die du für diese Sitzung nutzt.
+GameCompReady ist für FACEIT und verschiedene kompetitive Spiele ausgelegt. Ein Profil verbindet dein Spiel mit dem Sprachchat und den Windows-Werkzeugen, die du für diese Sitzung nutzt.
 
 ## Spielsitzung starten
 

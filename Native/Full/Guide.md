@@ -2,7 +2,7 @@
 
 [Deutsch](Anleitung.md)
 
-GameCompReady is built for competitive gaming, with FACEIT and Counter-Strike 2 at the center. A profile starts the game, voice chat and Windows tools you use for that session.
+GameCompReady is built around FACEIT and a range of competitive games. A profile starts the game, voice chat and Windows tools you use for that session.
 
 ## Start a session
 

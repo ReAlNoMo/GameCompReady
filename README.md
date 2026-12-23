@@ -1,49 +1,50 @@
 # GameCompReady
 
-**A Windows launcher for competitive gaming, built around FACEIT and Counter-Strike 2.**
+**A Windows launcher for competitive gaming, built around FACEIT and competitive games.**
 
 [Deutsch](README.de.md) · [User guide](Native/Full/Guide.md) · [Report a problem](https://github.com/ReAlNoMo/GameCompReady/issues/new?template=problem-report.yml)
 
-Save your game, voice chat and Windows tools in one profile. Press **RUN** when you're ready to play. With FACEIT Anti-Cheat selected, GameCompReady waits until it detects that you're signed in and connected before it starts the game.
+Pick a profile and press **RUN**. GameCompReady starts the game, voice chat and Windows tools you chose for that session. Create a FACEIT profile for your matches and separate profiles for your other competitive games.
 
-## The philosophy behind GameCompReady
+## 💡 The philosophy behind GameCompReady
 
-When the same PC is used for work and gaming, the programs you need for a match can stay closed until you play. A profile starts the apps you chose for that session.
+If you work and play on the same PC, keep the match setup out of your workday. Leave gaming apps you only use during matches out of Windows startup. With fewer programs launching at sign-in, Windows has less to load before you can get to work, and those apps stay closed until you need them.
 
-## Getting started
+- **Get your session ready in one click.** Once your profile is set up, press **RUN** and grab a drink or a snack while your clients, voice chat and game start. If FACEIT Anti-Cheat needs you to sign in, do that first. GameCompReady waits for the connection and then continues.
+- **Keep the setup lightweight.** GameCompReady is a native Windows app. It can minimize to the taskbar or tray after launch, or exit when its follow-up checks are done. The apps in your session can keep running on their own.
+- **Switch between your game and desktop more smoothly.** If you play at a different resolution, GameCompReady can set the Windows main display to that resolution before the game starts, provided Windows supports the mode. With the game and desktop at the same resolution, Windows can switch between them without an extra resolution change. Use **Restore display** to return to your saved display setup.
 
-1. Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows. Install your games and clients separately.
-2. Select your game, voice chat and tools. Save your selection as a profile. GameCompReady selects the required game platform where applicable.
-3. For FACEIT with CS2, select **Counter-Strike 2**, **FACEIT** and **FACEIT Anti-Cheat**. Press **RUN**. Sign in to Anti-Cheat if prompted. The launcher continues when it detects the connection. Follow the **Launch log** for progress.
+## 🚀 Getting started
 
-### First launch on Windows
+1. **Open GameCompReady.** Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows. Install your games and their clients separately.
+2. **Save a profile.** Select one game and the voice chat and tools you want for that session. GameCompReady includes the required game platform where applicable. Save the profile so you can reuse it later.
+3. **Start your session.** Choose the profile and press **RUN**. For a FACEIT session, include **FACEIT** and **FACEIT Anti-Cheat**. If prompted, sign in to Anti-Cheat. The **Launch log** shows what's already running, what starts next and what needs your attention.
 
-Code signing is in progress. For a ZIP you obtained from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
+### 🛡️ First launch on Windows
 
-## Set up your profile
+Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
-- **Games:** Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X and CrossFire. See [supported editions and display options](Native/Full/Guide.md#games-and-display).
-- **Voice chat:** Discord, Dorion, Vesktop, TeamSpeak 3 and TeamSpeak 6.
-- **Windows tools:** Dual Monitor Tools can lock the pointer to your main display with a configured shortcut. Intelligent Standby List Cleaner (ISLC) can help with stutter related to standby memory. Results depend on the cause of the stutter.
-- **Display:** Optionally apply a supported game resolution to your main display before launch. Use **Restore display** to return to the saved display setup.
+## 🎮 What you can put in a profile
 
-## Keep your games up to date
+- **🎯 Games and platforms.** Choose from Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X and CrossFire. See the [supported editions and display options](Native/Full/Guide.md#games-and-display).
+- **💬 Voice chat.** Start Discord, Dorion, Vesktop, TeamSpeak 3 or TeamSpeak 6 alongside your game so you can join your team's channel when you're ready.
+- **🛠️ Windows tools.** With a shortcut configured in **Dual Monitor Tools**, you can lock the pointer to your main display so a stray click on a second monitor doesn't take you out of the game. **Intelligent Standby List Cleaner (ISLC)** can clear the Windows standby memory cache and may help if standby memory is contributing to stutter.
 
-Open the relevant game client before your session, or let it start with Windows if you want it to check for patches in the background. Whether patches download automatically depends on each client's settings.
+## 📥 Recommendation: keep your games up to date
 
-| Game client | Games it updates |
-| --- | --- |
-| [Steam](https://help.steampowered.com/en/faqs/view/71AB-698D-57EB-178C) | CS2, PUBG, Apex Legends, Call of Duty, Overwatch 2 and Rainbow Six Siege X for Steam installations |
-| [Riot Client](https://www.riotgames.com/en/news/riot-client-background-patching-valorant) | VALORANT |
-| [Ubisoft Connect](https://www.ubisoft.com/en-gb/help/connectivity-and-performance/article/changing-download-options-in-ubisoft-connect/000061161) | Rainbow Six Siege X for Ubisoft Connect installations |
-| CrossFire launcher | CrossFire. Use the launcher for your regional edition. |
+Open the client that updates your game a little before you plan to play. If your client supports background updates, you can leave it open or let it start with Windows. That gives it time to download a patch before your team is ready. Automatic downloads depend on the client's settings.
 
-## Update GameCompReady
+- **[Steam](https://help.steampowered.com/en/faqs/view/71AB-698D-57EB-178C)** updates your Steam installations of CS2, PUBG, Apex Legends, Call of Duty, Overwatch 2 and Rainbow Six Siege X.
+- **[Riot Client](https://www.riotgames.com/en/news/riot-client-background-patching-valorant)** updates VALORANT.
+- **[Ubisoft Connect](https://www.ubisoft.com/en-gb/help/connectivity-and-performance/article/changing-download-options-in-ubisoft-connect/000061161)** updates Rainbow Six Siege X installations managed by Ubisoft Connect.
+- **CrossFire launcher.** Use the launcher for your regional edition to check for CrossFire updates.
 
-When a new ZIP is available, close GameCompReady and extract the complete ZIP to update manually. Your profiles are kept in your Windows user folder.
+## 🔄 Update GameCompReady
+
+When a new ZIP is available, close GameCompReady and extract the complete ZIP to update manually. Your profiles stay in your Windows user folder.
 
 **Planned:** Automatic installation of verified updates once code signing and the public release process are ready.
 
-## Get help
+## 🐛 Get help
 
-Use **Settings → Diagnostics → Report a bug** to open the report form in your browser. Include your version, the steps to reproduce the issue and only the relevant, reviewed lines from the launch log. [User guide](Native/Full/Guide.md)
+Open **Settings → Diagnostics → Report a bug** to start a report in your browser. Include your version, the steps to reproduce the problem and only the relevant, reviewed lines from the launch log. [User guide](Native/Full/Guide.md)
