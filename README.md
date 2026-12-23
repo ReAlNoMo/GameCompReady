@@ -1,4 +1,10 @@
-# GameCompReady
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Assets/Heading-Dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="Assets/Heading-Light.png">
+    <img alt="GameCompReady" src="Assets/Heading-Light.png" width="270">
+  </picture>
+</h1>
 
 **A Windows launcher for competitive gaming, built around FACEIT and competitive games.**
 
