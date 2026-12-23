@@ -1,6 +1,7 @@
 #include <windows.h>
 #include "VersionInfo.h"
 101 ICON "../../Assets/CS2-Launcher.ico"
+1 24 "GameCompReady.manifest"
 1 VERSIONINFO
 FILEVERSION CS2_FILE_VERSION
 PRODUCTVERSION CS2_FILE_VERSION
@@ -16,8 +17,13 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "GameCompReady (native C++)\0"
             VALUE "FileVersion", CS2_FILE_VERSION_TEXT
+#ifdef GCR_UPDATER_BUILD
+            VALUE "InternalName", "GameCompReady-Updater\0"
+            VALUE "OriginalFilename", "GameCompReady-Updater.exe\0"
+#else
             VALUE "InternalName", "GameCompReady\0"
             VALUE "OriginalFilename", "GameCompReady.exe\0"
+#endif
             VALUE "ProductName", "GameCompReady\0"
             VALUE "ProductVersion", CS2_PRODUCT_VERSION_TEXT
         END

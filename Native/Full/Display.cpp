@@ -1,6 +1,8 @@
 #include "Display.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 namespace launcher {
 static BOOL CALLBACK collect(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
     MONITORINFOEXW info{}; info.cbSize = sizeof(info);
@@ -37,12 +39,39 @@ bool selectDisplayMode(const DEVMODEW& current, const std::vector<DEVMODEW>& mod
     if(!found) {selected=matches.front(); for(const auto& m:matches) if(m.dmDisplayFrequency<selected.dmDisplayFrequency) selected=m;}
     strategy=RefreshStrategy::SupportedRefreshRate; return true;
 }
-bool selectPrimaryMode(unsigned width, unsigned height, double savedHertz, DEVMODEW& selected, RefreshStrategy& strategy) {
+PrimaryModeSupport selectTestedDisplayMode(const DEVMODEW& current, std::vector<DEVMODEW> modes,
+    unsigned width, unsigned height, double savedHertz, DEVMODEW& selected, RefreshStrategy& strategy,
+    const std::function<LONG(const DEVMODEW&)>& test) {
+    bool unavailable=modes.empty();
+    while(selectDisplayMode(current,modes,width,height,savedHertz,selected,strategy)){
+        if(current.dmPelsWidth==width&&current.dmPelsHeight==height&&
+           current.dmDisplayFrequency==selected.dmDisplayFrequency)return PrimaryModeSupport::Supported;
+        auto candidate=prepareRestoreMode(selected);
+        candidate.dmPosition=current.dmPosition;
+        const LONG result=test(candidate);
+        if(result==DISP_CHANGE_SUCCESSFUL){selected=candidate;return PrimaryModeSupport::Supported;}
+        if(result!=DISP_CHANGE_BADMODE)unavailable=true;
+        modes.erase(std::remove_if(modes.begin(),modes.end(),[&](const DEVMODEW& next){
+            return next.dmPelsWidth==width&&next.dmPelsHeight==height&&
+                next.dmDisplayFrequency==candidate.dmDisplayFrequency;
+        }),modes.end());
+    }
+    return unavailable?PrimaryModeSupport::Unavailable:PrimaryModeSupport::Unsupported;
+}
+PrimaryModeSupport checkPrimaryMode(unsigned width, unsigned height, double savedHertz,
+    DEVMODEW& selected, RefreshStrategy& strategy, std::wstring* primaryDevice) {
     DEVMODEW current{}; std::wstring device;
-    if(!currentPrimaryMode(current,device)) {strategy=RefreshStrategy::NoCompatibleMode;return false;}
+    if(!currentPrimaryMode(current,device)){strategy=RefreshStrategy::NoCompatibleMode;return PrimaryModeSupport::Unavailable;}
+    if(primaryDevice)*primaryDevice=device;
     std::vector<DEVMODEW> modes; DEVMODEW candidate{}; candidate.dmSize=sizeof(candidate);
     for(DWORD i=0;EnumDisplaySettingsW(device.c_str(),i,&candidate);++i) {modes.push_back(candidate);candidate={};candidate.dmSize=sizeof(candidate);}
-    return selectDisplayMode(current,modes,width,height,savedHertz,selected,strategy);
+    return selectTestedDisplayMode(current,std::move(modes),width,height,savedHertz,selected,strategy,[&](const DEVMODEW& checked){
+        auto mode=checked;
+        return ChangeDisplaySettingsExW(device.c_str(),&mode,nullptr,CDS_TEST,nullptr);
+    });
+}
+bool selectPrimaryMode(unsigned width, unsigned height, double savedHertz, DEVMODEW& selected, RefreshStrategy& strategy) {
+    return checkPrimaryMode(width,height,savedHertz,selected,strategy)==PrimaryModeSupport::Supported;
 }
 bool applyPrimaryMode(unsigned width, unsigned height, unsigned hz, LONG& result) {
     DEVMODEW current{}; std::wstring device;

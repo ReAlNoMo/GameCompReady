@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include <functional>
 #include <string>
 #include <vector>
 namespace launcher {
@@ -13,6 +14,14 @@ bool readDesktopIcons(std::vector<DesktopIconPosition>& icons, long& error);
 // Position restore rejects missing/duplicate names before changing any positions.
 bool restoreDesktopIcons(const std::vector<DesktopIconPosition>& icons, long& error);
 bool placeShortcutOnPrimary(const std::wstring& name,const std::wstring& path,long& error);
+namespace detail {
+// Captures the initial view and refreshes it once if the saved item set differs.
+HRESULT prepareDesktopIconRestore(
+    const std::vector<DesktopIconPosition>& expected,
+    std::vector<DesktopIconPosition>& current,
+    const std::function<HRESULT(std::vector<DesktopIconPosition>&)>& capture,
+    const std::function<HRESULT()>& refresh);
+}
 }
 namespace launcher {
 // Snapshot path must be in an existing user-writable directory; never replaces a file.

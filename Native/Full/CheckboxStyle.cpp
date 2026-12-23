@@ -1,9 +1,9 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "CheckboxStyle.h"
+#include "UiIcons.h"
 #include <algorithm>
 #include <new>
-#include <string>
 #include <string>
 
 namespace checkboxstyle { namespace {
@@ -44,12 +44,8 @@ LRESULT CALLBACK checkboxProc(HWND button, UINT message, WPARAM wParam, LPARAM l
         RoundRect(dc, x, y, x + side, y + side, MulDiv(4, static_cast<int>(dpi), 96), MulDiv(4, static_cast<int>(dpi), 96));
         SelectObject(dc, oldBrush); SelectObject(dc, oldPen); DeleteObject(brush); DeleteObject(pen);
         if (checked && side > 4) {
-            HPEN tick = CreatePen(PS_SOLID, std::max(1, MulDiv(2, static_cast<int>(dpi), 96)), enabled ? RGB(29, 30, 32) : RGB(62, 53, 46));
-            oldPen = SelectObject(dc, tick);
-            MoveToEx(dc, x + side * 2 / 10, y + side * 5 / 10, nullptr);
-            LineTo(dc, x + side * 4 / 10, y + side * 7 / 10);
-            LineTo(dc, x + side * 8 / 10, y + side * 3 / 10);
-            SelectObject(dc, oldPen); DeleteObject(tick);
+            const RECT mark{x,y,x+side,y+side};
+            uiicons::draw(dc,mark,dpi,uiicons::Icon::Check,enabled?RGB(29,30,32):RGB(62,53,46),14);
         }
         if (!label.empty()) {
             HFONT font = reinterpret_cast<HFONT>(SendMessageW(button, WM_GETFONT, 0, 0));
@@ -65,7 +61,7 @@ LRESULT CALLBACK checkboxProc(HWND button, UINT message, WPARAM wParam, LPARAM l
     }
     LRESULT result = CallWindowProcW(original, button, message, wParam, lParam);
     if (message == BM_SETCHECK || message == BM_CLICK || message == WM_LBUTTONUP || message == WM_KEYUP || message == WM_SETTEXT || message == WM_ENABLE || message == WM_SETFOCUS || message == WM_KILLFOCUS || message == WM_DPICHANGED)
-        InvalidateRect(button, nullptr, TRUE);
+        InvalidateRect(button, nullptr, FALSE);
     return result;
 }
 }
@@ -78,7 +74,7 @@ bool attach(HWND button) {
     if (!SetWindowLongPtrW(button, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(checkboxProc)) && GetLastError()) {
         RemovePropW(button, propertyName); delete state; return false;
     }
-    InvalidateRect(button, nullptr, TRUE);
+    InvalidateRect(button, nullptr, FALSE);
     return true;
 }
 }

@@ -18,7 +18,10 @@ $cases = @(
     @{Name='IconSnapshot'; Sources=@('Native/Full/DesktopIcons.cpp')},
     @{Name='GuiHeadless'; Sources=@('Native/Full/Gui.cpp','Native/Full/LogView.cpp','Native/Full/CheckboxStyle.cpp','Native/Full/UiIcons.cpp','Native/Full/HoverTracking.cpp')},
     @{Name='HoverTracking'; Sources=@('Native/Full/HoverTracking.cpp')},
-    @{Name='SettingsTooltips'; Sources=@('Native/Full/SettingsDialog.cpp')},
+    @{Name='SettingsTooltips'; Sources=@('Native/Full/SettingsDialog.cpp','Native/Full/UiIcons.cpp')},
+    @{Name='InfoDialog'; Sources=@('Native/Full/InfoDialog.cpp')},
+    @{Name='FaceitReady'; Sources=@('Native/Full/FaceitReady.cpp')},
+    @{Name='GameResolution'; Sources=@('Native/Full/GameResolution.cpp')},
     @{Name='LauncherGeometry'; Sources=@('Native/Full/LauncherGeometry.cpp')},
     @{Name='LaunchSpec'; Sources=@('Native/Full/Programs.cpp')},
     @{Name='Profile'; Sources=@()},
@@ -30,6 +33,7 @@ $cases = @(
     @{Name='ShortcutChoice'; Sources=@('Native/Full/Shortcuts.cpp')},
     @{Name='ShortcutPlacement'; Sources=@('Native/Full/DesktopIcons.cpp')},
     @{Name='Translation'; Sources=@('Native/Full/Translation.cpp')},
+    @{Name='Updates'; Sources=@('Native/Full/Updates.cpp'); Options=@('-DGCR_UPDATE_TESTING','-lwinhttp','-lbcrypt','-lwintrust','-lcrypt32')},
     @{Name='TopologyV4'; Sources=@('Native/Full/DisplayTopologyV4.cpp')},
     @{Name='TopologyPlanV4'; Sources=@('Native/Full/TopologyV4Plan.cpp')},
     @{Name='TopologyPlanLiveV4'; Sources=@('Native/Full/TopologyV4Plan.cpp','Native/Full/TopologyV4Windows.cpp','Native/Full/DisplayTopologyV4.cpp')},
@@ -58,7 +62,8 @@ try {
         $name = $case.Name
         $binary = [IO.Path]::Combine($tempRoot, $name + '.exe')
         $sources = @('Tests/Test-Native' + $name + '.cpp') + $case.Sources
-        & $Zig c++ -target x86_64-windows-gnu -std=c++17 -Wall -Wextra -Wpedantic -Werror -I Native/Full @sources -o $binary -luser32 -lgdi32 -lshell32 -ladvapi32 -lversion -lole32 -loleaut32 -luuid -lgdiplus -ldwmapi -lcomctl32
+        $options = $case.Options
+        & $Zig c++ -target x86_64-windows-gnu -std=c++17 -Wall -Wextra -Wpedantic -Werror -I Native/Full @sources -o $binary -luser32 -lgdi32 -lshell32 -ladvapi32 -lversion -lole32 -loleaut32 -luuid -lgdiplus -ldwmapi -lcomctl32 @options
         if ($LASTEXITCODE -ne 0) { $failures.Add("$name (compile exit $LASTEXITCODE)"); Write-Host "FAIL $name (compile)"; continue }
         & $binary
         if ($LASTEXITCODE -ne 0) { $failures.Add("$name (test exit $LASTEXITCODE)"); Write-Host "FAIL $name (test)" }

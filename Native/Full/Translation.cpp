@@ -3,6 +3,20 @@
 namespace translation {
 struct Entry { std::wstring_view de, en; };
 static constexpr Entry entries[] = {
+ {L"Anti-Cheat-Prozess nicht erkannt; Spiel wurde nicht gestartet",L"Anti-Cheat process not detected; game not started"},
+ {L"Anti-Cheat-Bereitschaft nicht bestätigt; Spiel wurde nicht gestartet",L"Anti-Cheat readiness not confirmed; game not started"},
+ {L"Pro Profil kann nur ein Spiel ausgewählt werden",L"Only one game can be selected per profile"},
+ {L"Das Spiel ist nicht installiert oder die Programmdatei nicht verfügbar",L"Game is not installed or its executable is unavailable"},
+ {L"Benötigter Launcher ist nicht installiert oder nicht verfügbar",L"Required launcher is not installed or unavailable"},
+ {L"Launcher-Prozess nicht erkannt; Spiel wurde nicht gestartet",L"Required launcher process not detected; game not started"},
+ {L"Spielvorbereitung fehlgeschlagen; Spiel wurde nicht gestartet",L"Game preparation failed; game not started"},
+ {L"Spiel konnte nicht gestartet werden",L"Could not start game"},
+ {L"Spielprozess erkannt",L"Game process detected"},
+ {L"Spielprozess innerhalb der Wartezeit nicht erkannt",L"Game process not detected before timeout"},
+ {L"Das Spiel läuft bereits; die Anzeige bleibt unverändert.",L"The game is already running; the display remains unchanged."},
+ {L"Spielauflösung oder Hauptmonitor konnte nicht eindeutig ermittelt werden.",L"The game resolution or main display could not be determined."},
+ {L"Die Spielauflösung wird vom Hauptmonitor nicht unterstützt.",L"The game resolution is not supported by the main display."},
+ {L"Anzeigemodus für das Spiel vorbereitet.",L"Display mode prepared for the game."},
  {L"Desktop-Symbole konnten nicht sicher erfasst werden; die Auflösung bleibt unverändert.",L"Desktop icon positions could not be captured safely; the resolution remains unchanged."},
  {L"Desktop-Symbole sind automatisch angeordnet. Bitte deaktiviere 'Symbole automatisch anordnen', bevor die Auflösung übernommen wird.",L"Desktop icons are automatically arranged. Disable 'Auto arrange icons' before applying the resolution."},
  {L"Das lokale Fehlerprotokoll konnte nicht geschrieben werden.",L"The local diagnostic log could not be written."},
@@ -86,7 +100,14 @@ static constexpr Entry entries[] = {
  {L"Spielfenster innerhalb der Wartezeit nicht bereit",L"Game window not ready before timeout"},
  {L"Spielfenster bereit",L"Game window ready"},
  {L"Priorität Höher als normal gesetzt",L"Above normal priority set"},
- {L"Priorität Höher als normal konnte nicht bestätigt werden",L"Could not confirm above normal priority"}
+ {L"Priorität Höher als normal konnte nicht bestätigt werden",L"Could not confirm above normal priority"},
+ {L"Prozesspriorität Hoch gesetzt",L"High priority set"},
+ {L"Prozesspriorität Hoch konnte nicht bestätigt werden",L"Could not confirm high priority"},
+ {L"Prozesspriorität Hoch nach dem Start bestätigt",L"High priority verified after launch"},
+ {L"Prozesspriorität Hoch nach dem Start wiederhergestellt",L"High priority restored after launch"},
+ {L"Prozesspriorität Hoch bei Rückkehr zum Spiel wiederhergestellt",L"High priority restored after returning to the game"},
+ {L"Prozesspriorität Hoch bei Rückkehr zum Spiel bestätigt",L"High priority verified after returning to the game"},
+ {L"Nachprüfung der hohen Prozesspriorität konnte nicht geplant werden",L"Could not schedule high priority checks"}
 };
 std::wstring text(const std::wstring& source, bool english) {
  for(const auto& e:entries) if(source==e.de || source==e.en) return std::wstring(english?e.en:e.de);

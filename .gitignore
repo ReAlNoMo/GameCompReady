@@ -22,3 +22,7 @@ NativeGuiSettings.json
 .vscode/
 Thumbs.db
 desktop.ini
+
+# Game publisher artwork is for local test builds only.
+/Native/Full/Assets/GameIcons/*
+!/Native/Full/Assets/GameIcons/SOURCES.md

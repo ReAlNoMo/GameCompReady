@@ -3,6 +3,7 @@
 #include "TopologyV4Storage.h"
 #include "TopologyV4FinalizeAdapter.h"
 #include "DesktopIcons.h"
+#include <objbase.h>
 namespace topologyv4 { namespace {
 SnapshotStatus fileStatus(const std::wstring& path) { DWORD a=GetFileAttributesW(path.c_str()); if(a!=INVALID_FILE_ATTRIBUTES)return SnapshotStatus::Found;DWORD e=GetLastError();return e==ERROR_FILE_NOT_FOUND||e==ERROR_PATH_NOT_FOUND?SnapshotStatus::Missing:SnapshotStatus::Error; }
 struct Adapter {
@@ -37,4 +38,47 @@ ActiveStatus productionAlreadyActive(const ProductionPaths& p,const std::vector<
 }ProductionResult productionBegin(const ProductionPaths& p,const std::vector<Display>& target,const ProductionEnvironment* env){return run(p,Action::Begin,target,env);}
 ProductionResult productionReset(const ProductionPaths& p,const ProductionEnvironment* env){return run(p,Action::Reset,{},env);}
 ProductionResult productionRecover(const ProductionPaths& p,const ProductionEnvironment* env){return run(p,Action::Recover,{},env);}
+
+ArchiveStatus productionArchiveInactive(const ProductionPaths& p,std::wstring& archive,DWORD& error,
+                                       const ProductionEnvironment* env){
+ archive.clear();
+ error=ERROR_SUCCESS;
+ SessionGuard guard(p.mutex,p.legacy);
+ if(guard.status()!=GuardStatus::Ready)return ArchiveStatus::Blocked;
+ Adapter adapter(p,env);
+ auto ops=adapter.ops();
+ Journal journal;
+ if(ops.finalMarkerStatus()!=SnapshotStatus::Missing||
+    !ops.transaction.loadJournal||ops.transaction.loadJournal(journal)!=JournalStatus::Missing)
+  return ArchiveStatus::Blocked;
+ std::vector<Display> saved,current;
+ std::vector<launcher::DesktopIconPosition> icons;
+ unsigned long iconError=0;
+ if(ops.loadSnapshot(saved)!=SnapshotStatus::Found||
+    !launcher::loadDesktopIcons(p.icons,icons,iconError)||
+    !ops.transaction.enumerate||!ops.transaction.enumerate(current)||
+    !topologyExactlyMatches(saved,current)){
+  error=adapter.error?adapter.error:iconError;
+  return ArchiveStatus::Blocked;
+ }
+ auto separator=p.snapshot.find_last_of(L"\\/");
+ if(separator==std::wstring::npos){error=ERROR_INVALID_NAME;return ArchiveStatus::Failed;}
+ GUID id{};
+ wchar_t token[40]{};
+ if(FAILED(CoCreateGuid(&id))||!StringFromGUID2(id,token,40)){error=ERROR_GEN_FAILURE;return ArchiveStatus::Failed;}
+ auto destination=p.snapshot.substr(0,separator+1)+L"InactiveDisplayBackup-"+token;
+ if(!CreateDirectoryW(destination.c_str(),nullptr)){error=GetLastError();return ArchiveStatus::Failed;}
+ if(!writeSnapshotNew(destination+L"\\NativeDisplayV4.bin",saved,error)||
+    !launcher::saveDesktopIcons(destination+L"\\NativeIconsV4.bin",icons,iconError)){
+  if(!error)error=iconError;
+  return ArchiveStatus::Failed;
+ }
+ archive=std::move(destination);
+ if(!ops.transaction.enumerate(current)||!topologyExactlyMatches(saved,current))return ArchiveStatus::Blocked;
+ if(adapter.finish(true)!=FinalizeResult::Complete){
+  error=adapter.error;
+  return ArchiveStatus::Failed;
+ }
+ return ArchiveStatus::Archived;
+}
 }

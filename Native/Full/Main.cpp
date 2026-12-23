@@ -3,15 +3,20 @@
 #include <windows.h>
 #include <shellscalingapi.h>
 #include <dwmapi.h>
+#include <uxtheme.h>
 #include <commdlg.h>
+#include <commctrl.h>
+#include <future>
 #include <shellapi.h>
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <string>
 #include <thread>
 #include <memory>
 #include <map>
 #include <vector>
+#include <cwctype>
 #include "Display.h"
 #include "DisplayState.h"
 #include "DisplayController.h"
@@ -33,11 +38,14 @@
 #include "Tray.h"
 #include "Translation.h"
 #include "Diagnostics.h"
+#include "InfoDialog.h"
+#include "GameResolution.h"
 #include "WindowPlacement.h"
 #include "WindowSnapshot.h"
 #include "FaceitReady.h"
 #include "LauncherGeometry.h"
 #include "VersionInfo.h"
+#include "Updates.h"
 #define CS2_WIDEN_INNER(value) L##value
 #define CS2_WIDEN(value) CS2_WIDEN_INNER(value)
 
@@ -51,16 +59,43 @@ profiles::Settings settings;
 std::vector<programs::App> apps;
 std::vector<diagnostics::Event> diagnosticEvents;
 std::vector<std::wstring> runningSelection;
+std::wstring runningGameId;
 std::map<std::wstring, runner::Status> appResults;
 bool settingsReadable = true;
 bool runInProgress = false;
+std::atomic<bool> faceitWaiting{false}, faceitCancel{false};
 bool scanInProgress = false;
 bool pendingRestore = false;
 bool gameWindowReady = false;
 bool gameHeadingShown = false;
+bool newDisplayApplied = false, gameStartRejected = false;
 bool simulatedRun = false;
 unsigned long lastDisplayError = 0;
 bool trayVisible = false;
+constexpr UINT_PTR updateTimer=712;
+constexpr UINT_PTR priorityTimer=713;
+constexpr ULONGLONG priorityChecksMs[]={45000,75000};
+constexpr ULONGLONG foregroundSettleMs=250;
+struct GamePriorityFollowUp {
+    std::wstring id;
+    runner::GamePriorityTarget target;
+    ULONGLONG started=0;
+    size_t check=0;
+    bool foreground=false;
+    ULONGLONG checkForegroundAt=0;
+
+    bool watchesForeground() const {
+        return id==L"CS2" && target.processId && target.running;
+    }
+};
+std::vector<GamePriorityFollowUp> priorityFollowUps;
+HWINEVENTHOOK priorityForegroundHook=nullptr;
+bool exitAfterPriorityChecks=false;
+bool updateUiOpen=false,manualUpdateCheck=false;
+bool profileDirty=false,automaticUpdateStaged=false;
+std::future<updates::Check> updateCheck;
+std::future<std::optional<std::wstring>> updateDownload;
+updates::Release selectedUpdate;
 HICON launcherIcon = nullptr;
 UINT taskbarCreatedMessage = 0;
 void showStatus(const std::wstring& text) { view.status(translation::text(text, settings.language == L"en")); }
@@ -70,7 +105,8 @@ constexpr UINT prepareGameMessage = WM_APP + 22;
 constexpr UINT externalRestoreMessage = WM_APP + 23;
 constexpr UINT scanStartMessage = WM_APP + 24;
 constexpr UINT scanDoneMessage = WM_APP + 25;
-constexpr UINT confirmAntiCheatMessage = WM_APP + 26;
+constexpr UINT faceitWaitMessage = WM_APP + 27;
+constexpr UINT priorityChecksMessage = WM_APP + 28;
 struct ScanResult { std::vector<programs::App> apps; bool ok = false; };
 
 std::wstring diagnosticLogPath() {
@@ -93,6 +129,90 @@ void recordDiagnostic(const diagnostics::Event& event) {
         view.log(translation::text(L"Das lokale Fehlerprotokoll konnte nicht geschrieben werden.", settings.language == L"en"));
 }
 
+
+void beginUpdateCheck(HWND window,bool manual){
+    if(updateCheck.valid()||updateDownload.valid())return;
+    if(manual)view.status(settings.language==L"en"?L"Checking for updates …":L"Suche nach Updates …");
+    manualUpdateCheck=manual;
+    try{
+        updateCheck=std::async(std::launch::async,updates::check);
+        SetTimer(window,updateTimer,150,nullptr);
+    }catch(...){
+        view.status(settings.language==L"en"?L"Update check could not start.":L"Updatesuche konnte nicht gestartet werden.");
+    }
+}
+
+bool confirmUpdate(HWND owner,const updates::Check& result,bool english){
+    const bool manual=result.status==updates::Status::Manual;
+    const auto title=(english?L"GameCompReady update ":L"GameCompReady-Update ")+updates::versionText(result.release.version);
+    const wchar_t* action=manual?(english?L"Open release":L"Release öffnen"):
+        (english?L"Update now":L"Jetzt aktualisieren");
+    const wchar_t* details=manual
+        ?(english?L"This version can be downloaded from GitHub Releases.":L"Diese Version steht auf GitHub Releases zum Download bereit.")
+        :(english?L"The launcher will restart after the verified download.":L"Der Launcher startet nach dem geprüften Download neu.");
+    const TASKDIALOG_BUTTON buttons[]={{IDYES,action},{IDCANCEL,english?L"Later":L"Später"}};
+    TASKDIALOGCONFIG dialog{};
+    dialog.cbSize=sizeof(dialog);
+    dialog.hwndParent=owner;
+    dialog.dwFlags=TDF_ALLOW_DIALOG_CANCELLATION|TDF_POSITION_RELATIVE_TO_WINDOW;
+    dialog.pszWindowTitle=L"GameCompReady";
+    dialog.pszMainInstruction=title.c_str();
+    dialog.pszContent=details;
+    dialog.pButtons=buttons;
+    dialog.cButtons=static_cast<UINT>(std::size(buttons));
+    dialog.nDefaultButton=IDCANCEL;
+    int chosen=0;
+    if(SUCCEEDED(TaskDialogIndirect(&dialog,&chosen,nullptr,nullptr)))return chosen==IDYES;
+    return MessageBoxW(owner,details,title.c_str(),MB_YESNO|MB_DEFBUTTON2|MB_ICONINFORMATION)==IDYES;
+}
+
+void handleUpdateTimer(HWND window){
+    if(updateUiOpen||!IsWindowEnabled(window)||runInProgress||scanInProgress||trayVisible||IsIconic(window))return;
+    using namespace std::chrono_literals;
+    const bool english=settings.language==L"en";
+    if(updateDownload.valid()&&updateDownload.wait_for(0s)==std::future_status::ready){
+        if(automaticUpdateStaged&&profileDirty)return;
+        std::optional<std::wstring> staged;
+        try{staged=updateDownload.get();}catch(...){}
+        if(staged&&updates::launchInstaller(*staged,selectedUpdate,english)){
+            KillTimer(window,updateTimer);
+            SendMessageW(window,WM_CLOSE,0,0);
+            return;
+        }else{
+            if(staged)updates::discard(*staged);
+            view.status(english?L"Update failed. The current version is still installed.":L"Update fehlgeschlagen. Die aktuelle Version bleibt installiert.");
+            recordDiagnostic({L"Launcher",L"Update failed",0});
+        }
+    }
+    if(updateCheck.valid()&&updateCheck.wait_for(0s)==std::future_status::ready){
+        updates::Check result;
+        try{result=updateCheck.get();}catch(...){}
+        if(result.status==updates::Status::Available||result.status==updates::Status::Manual){
+            updateUiOpen=true;
+            const bool install=result.status==updates::Status::Available&&settings.automaticUpdates&&!manualUpdateCheck&&!profileDirty&&
+                GetFocus()!=GetDlgItem(window,gui::ProfileName);
+            const bool proceed=install||confirmUpdate(window,result,english);
+            updateUiOpen=false;
+            if(proceed&&result.status==updates::Status::Manual){
+                ShellExecuteW(window,L"open",updates::releasesPage,nullptr,nullptr,SW_SHOWNORMAL);
+            }else if(proceed){
+                selectedUpdate=result.release;
+                automaticUpdateStaged=install;
+                try{
+                    updateDownload=std::async(std::launch::async,updates::stage,selectedUpdate);
+                    view.status(english?L"Downloading verified update …":L"Lade Update zur Prüfung …");
+                }catch(...){
+                    view.status(english?L"Update download could not start.":L"Update-Download konnte nicht gestartet werden.");
+                }
+            }
+        }else if(manualUpdateCheck){
+            view.status(result.status==updates::Status::Current
+                ?(english?L"GameCompReady is up to date.":L"GameCompReady ist aktuell.")
+                :(english?L"Could not check for updates.":L"Updatesuche fehlgeschlagen."));
+        }
+    }
+    if(!updateCheck.valid()&&!updateDownload.valid())KillTimer(window,updateTimer);
+}
 launcher::DisplayControllerPaths displayPaths() {
     std::wstring profilePath = profiles::path();
     auto separator = profilePath.find_last_of(L"\\/");
@@ -220,27 +340,26 @@ profiles::Profile* activeProfile() {
     for (auto& profile : settings.profiles) if (profile.name == settings.active) return &profile;
     return nullptr;
 }
-void refreshView() {
-    auto* profile = activeProfile();
-    if (!profile) return;
-    std::vector<std::wstring> names;
-    for (const auto& p : settings.profiles) names.push_back(p.name);
-    view.setProfiles(names, settings.active);
-    std::vector<gui::App> items;
-    for (const auto& app : apps) {
-        bool selected = std::find(profile->apps.begin(), profile->apps.end(), app.id) != profile->apps.end();
-        items.push_back({app.name, !app.path.empty() || programs::running(app), selected, app.path});
-    }
-    view.setApps(items);
-    view.setApplyResolution(profile->applyResolution);
-    auto cs2 = std::find_if(apps.begin(), apps.end(), [](const programs::App& a) { return a.id == L"CS2"; });
-    auto steam = std::find_if(apps.begin(), apps.end(), [](const programs::App& a) { return a.id == L"Steam"; });
-    if (cs2 != apps.end() && steam != apps.end() &&
-        std::find(profile->apps.begin(), profile->apps.end(), L"CS2") != profile->apps.end())
-        view.setAppState(static_cast<size_t>(std::distance(apps.begin(), steam)), true, false);
+uiicons::CategoryIcon appCategoryIcon(const programs::App& app) {
+    using uiicons::CategoryIcon;
+    if (programs::isGame(app)) return CategoryIcon::Game;
+    if (app.id==L"DMT" || app.id==L"ISLC") return CategoryIcon::DesktopTool;
+    if (app.id==L"Discord" || app.id==L"Dorion" || app.id==L"Vesktop" ||
+        app.id==L"TS3" || app.id==L"TS6") return CategoryIcon::VoiceChat;
+    return CategoryIcon::Platform;
+}
+struct GameModeStatus { std::optional<launcher::VideoMode> mode; bool safe=false; std::wstring state; };
+GameModeStatus detectGameMode(const std::wstring& id) {
+    if(id==L"CS2") { auto steam=std::find_if(apps.begin(),apps.end(),[](const programs::App& item){return item.id==L"Steam";});
+        if(steam==apps.end()||steam->path.empty())return {{},false,L"NotFound"};std::wstring state;
+        auto mode=launcher::detectVideoMode(steam->path.substr(0,steam->path.find_last_of(L"\\/")),state);return {mode,mode.has_value(),state}; }
+    auto result=gameresolution::detect(id);if(result.status!=gameresolution::Status::Found){std::wstring state=result.status==gameresolution::Status::Ambiguous?L"Ambiguous":result.status==gameresolution::Status::Unsupported?L"Unsupported":L"NotFound";return {{},false,state};}
+    std::optional<double> hz;if(result.hertz>1)hz=result.hertz;return {launcher::VideoMode{result.width,result.height,hz},result.safeForDisplaySwitch,L""};
+}
+void refreshResolutionView(const profiles::Profile& profile){
     DEVMODEW mode{};
     std::wstring device;
-    std::wstring original = translation::text(L"Nicht erkannt", settings.language == L"en");
+    std::wstring original = settings.language == L"en" ? L"Resolution unavailable" : L"Auflösung nicht verfügbar";
     launcher::SavedDisplayState saved{};
     DWORD displayError = 0;
     bool originalSaved = launcher::loadDisplayState(displayPaths().display, saved, displayError);
@@ -252,62 +371,143 @@ void refreshView() {
     if (!originalSaved) launcher::currentPrimaryMode(mode, device);
     if (mode.dmPelsWidth && mode.dmPelsHeight)
         original = std::to_wstring(mode.dmPelsWidth) + L" × " + std::to_wstring(mode.dmPelsHeight) + L" · " + std::to_wstring(mode.dmDisplayFrequency) + L" Hz";
-    std::wstring game = translation::text(L"Nicht erkannt", settings.language == L"en");
-    for (const auto& app : apps) if (app.id == L"Steam" && !app.path.empty()) {
-        auto slash = app.path.find_last_of(L"\\/");
-        std::wstring state;
-        auto video = launcher::detectVideoMode(app.path.substr(0, slash), state);
-        if (video) {
-            game = std::to_wstring(video->width) + L" × " + std::to_wstring(video->height);
-            if (video->hertz) game += L" · " + std::to_wstring(static_cast<int>(*video->hertz + 0.5)) + L" Hz";
+    std::vector<gui::ResolutionRow> modes;
+    for(const auto& app:apps) if(programs::isGame(app) && (!app.path.empty() || programs::running(app))) {
+        const auto detected=detectGameMode(app.id);
+        const bool english=settings.language==L"en";
+        std::wstring name=app.name,value;
+        bool canApply=false;
+        if(detected.mode){
+            const auto& game=*detected.mode;
+            value=std::to_wstring(game.width)+L" × "+std::to_wstring(game.height);
+            DEVMODEW compatible{};
+            launcher::RefreshStrategy strategy{};
+            const auto support=launcher::checkPrimaryMode(game.width,game.height,game.hertz.value_or(0.0),compatible,strategy);
+            if(support==launcher::PrimaryModeSupport::Unsupported)
+                name+=english?L" (not supported)":L" (nicht unterstützt)";
+            else if(support==launcher::PrimaryModeSupport::Unavailable)
+                value+=english?L" · Windows support not verified":L" · Windows-Unterstützung ungeprüft";
+            else if(!detected.safe)
+                value+=english?L" · Display switch unavailable":L" · Anzeigewechsel nicht verfügbar";
+            canApply=support==launcher::PrimaryModeSupport::Supported&&detected.safe;
+        }else if(detected.state==L"Ambiguous"||detected.state==L"AmbiguousSteamUsers"){
+            value=english?L"Multiple accounts; not selected":L"Mehrere Konten; nicht eindeutig";
+        }else{
+            value=english?L"Resolution unavailable":L"Auflösung nicht verfügbar";
         }
-        break;
+        modes.push_back({app.id,name,value,profiles::resolutionEnabled(profile,app.id)&&canApply,canApply});
     }
-    view.setResolution(game, original, originalSaved);
+    std::sort(modes.begin(),modes.end(),[](const gui::ResolutionRow& a,const gui::ResolutionRow& b){return _wcsicmp(a.name.c_str(),b.name.c_str())<0;});
+    view.setGameResolutions(modes);
+    view.setResolution(L"", original, originalSaved);
 }
-void captureSelection() {
+void captureResolutionSelection(profiles::Profile& profile){
+    const auto selected=view.selectedGameResolutions();
+    for(const auto& app:apps)
+        if(view.canSelectGameResolution(app.id))
+            profiles::setResolutionEnabled(profile,app.id,std::find(selected.begin(),selected.end(),app.id)!=selected.end());
+}
+void refreshLanguage() {
+    view.setLanguage(settings.language == L"en");
+    if (const auto* profile = activeProfile()) refreshResolutionView(*profile);
+}
+
+void refreshView() {
     auto* profile = activeProfile();
     if (!profile) return;
-    profile->apps.clear();
-    profile->applyResolution = view.applyResolution();
-    for (int i : view.selectedApps()) if (i >= 0 && static_cast<size_t>(i) < apps.size()) profile->apps.push_back(apps[static_cast<size_t>(i)].id);
-    if (std::find(profile->apps.begin(), profile->apps.end(), L"CS2") != profile->apps.end() &&
-        std::find(profile->apps.begin(), profile->apps.end(), L"Steam") == profile->apps.end()) profile->apps.push_back(L"Steam");
+    std::vector<std::wstring> names;
+    for (const auto& p : settings.profiles) names.push_back(p.name);
+    view.setProfiles(names, settings.active);
+    std::wstring selectedGame;
+    for(const auto& app:apps) if(programs::isGame(app) && std::find(profile->apps.begin(),profile->apps.end(),app.id)!=profile->apps.end() && (!app.path.empty()||programs::running(app)) && (programs::running(app)||programs::launchSupported(app))){selectedGame=app.id;break;}
+    std::vector<std::wstring> required;
+    for (const auto& app : apps) if (std::find(profile->apps.begin(), profile->apps.end(), app.id) != profile->apps.end() && (!programs::isGame(app) || app.id==selectedGame))
+        for (const auto& id : programs::dependencyIds(app)) if (std::find(required.begin(),required.end(),id)==required.end()) required.push_back(id);
+    std::vector<gui::App> items;
+    for (const auto& app : apps) {
+        bool selected = (std::find(profile->apps.begin(), profile->apps.end(), app.id) != profile->apps.end() && (!programs::isGame(app)||app.id==selectedGame)) || std::find(required.begin(),required.end(),app.id)!=required.end();
+        std::wstring dependency; for (const auto& id : programs::dependencyIds(app)) { auto found=std::find_if(apps.begin(),apps.end(),[&](const programs::App& item){return item.id==id;}); if(found!=apps.end()){if(!dependency.empty())dependency+=L" + ";dependency+=found->name;} }
+        const bool game=programs::isGame(app);
+        const bool needed=std::find(required.begin(),required.end(),app.id)!=required.end();
+        const bool startable=!game || app.path.empty() || programs::running(app) || programs::launchSupported(app);
+        const bool selectable=!needed&&(!game||selectedGame.empty()||app.id==selectedGame);
+        items.push_back({app.name, !app.path.empty() || programs::running(app), selected, appCategoryIcon(app), dependency, startable, selectable});
+    }
+    view.setApps(items);
+    view.setApplyResolution(profile->applyResolution);
+    refreshResolutionView(*profile);
+}
+
+void captureSelection(profiles::Profile& profile) {
+    std::vector<std::wstring> chosen;
+    bool choseGame=false;
+    for(int index:view.selectedApps()){
+        if(index<0||static_cast<size_t>(index)>=apps.size())continue;
+        const auto& app=apps[static_cast<size_t>(index)];
+        if(programs::isGame(app)){
+            if(choseGame)continue;
+            choseGame=true;
+        }
+        chosen.push_back(app.id);
+    }
+    for(const auto& id:profile.apps){
+        if(std::find(chosen.begin(),chosen.end(),id)!=chosen.end())continue;
+        auto app=std::find_if(apps.begin(),apps.end(),[&](const auto& item){return item.id==id;});
+        if(app!=apps.end()&&programs::isGame(*app)&&choseGame)continue;
+        if(app==apps.end()||(!programs::running(*app)&&(app->path.empty()||!programs::launchSupported(*app)))){
+            chosen.push_back(id);
+            if(app!=apps.end()&&programs::isGame(*app))choseGame=true;
+        }
+    }
+    profile.apps=std::move(chosen);
+    captureResolutionSelection(profile);
+    for(const auto& app:apps)if(std::find(profile.apps.begin(),profile.apps.end(),app.id)!=profile.apps.end())
+        for(const auto& id:programs::dependencyIds(app))
+            if(std::find(profile.apps.begin(),profile.apps.end(),id)==profile.apps.end())profile.apps.push_back(id);
+}
+void captureSelection() {
+    if(auto* profile=activeProfile())captureSelection(*profile);
 }
 void saveSelection() {
     if (!settingsReadable) { showStatus(L"Einstellungen konnten nicht gelesen werden; Speichern ist gesperrt."); return; }
-    captureSelection();
+    auto updated=settings;
+    auto profile=std::find_if(updated.profiles.begin(),updated.profiles.end(),[&](const auto& item){return item.name==updated.active;});
+    if(profile!=updated.profiles.end())captureSelection(*profile);
     std::wstring error;
-    if (!profiles::save(settings, error)) showStatus(error);
-    else showStatus(L"Profil gespeichert");
+    if(!profiles::save(updated,error)){showStatus(error);return;}
+    settings=std::move(updated);
+    profileDirty=false;
+    showStatus(L"Profil gespeichert");
 }
 
-bool prepareDisplayForGame(bool alreadyRunning) {
+bool prepareDisplayForGame(bool alreadyRunning,bool reconcile=true) {
     lastDisplayError = 0;
     recordDiagnostic({L"Display", L"Display preparation started", 0});
-    if (alreadyRunning) { recordDiagnostic({L"Display", L"Display preparation skipped", 0}); view.log(translation::text(L"CS2 läuft bereits; die Anzeige bleibt unverändert.", settings.language == L"en")); return true; }
-    auto steam = std::find_if(apps.begin(), apps.end(), [](const programs::App& a) { return a.id == L"Steam"; });
-    if (steam == apps.end() || steam->path.empty()) { recordDiagnostic({L"Display", L"Display preparation failed", ERROR_FILE_NOT_FOUND}); showStatus(L"Steam wurde nicht erkannt."); return false; }
-    std::wstring state;
-    auto video = launcher::detectVideoMode(steam->path.substr(0, steam->path.find_last_of(L"\\/")), state);
-    DEVMODEW current{}; std::wstring device;
-    if (!video) {
-        recordDiagnostic({L"CS2", state, ERROR_NOT_FOUND});
-        recordDiagnostic({L"Display", L"Display preparation failed", ERROR_NOT_FOUND});
-        showStatus(state == L"AmbiguousSteamUsers" ? L"Mehrere Steam-Konten gefunden. Melde dich im gewünschten Konto an und starte CS2 einmal." : L"CS2-Auflösung nicht gefunden. Starte CS2 einmal über das gewünschte Steam-Konto.");
-        return false;
-    }
-    if (!launcher::currentPrimaryMode(current, device)) { recordDiagnostic({L"Display", L"Display preparation failed", ERROR_NOT_FOUND}); showStatus(L"CS2-Auflösung oder Hauptmonitor konnte nicht eindeutig ermittelt werden."); return false; }
-    auto paths = displayPaths();
+    if (alreadyRunning) { recordDiagnostic({L"Display", L"Display preparation skipped", 0}); view.log(translation::text(L"Das Spiel läuft bereits; die Anzeige bleibt unverändert.", settings.language == L"en")); return true; }
+    auto detected=detectGameMode(runningGameId);
+    if(!detected.mode || !detected.safe){recordDiagnostic({runningGameId,L"Game display mode not confirmed",ERROR_NOT_FOUND});displayStatus(L"Die Spielauflösung oder der Vollbildmodus konnte nicht eindeutig erkannt werden.",L"The game resolution or fullscreen mode could not be confirmed.");return false;}
+    const auto& video=*detected.mode;
+    std::wstring device;
     DEVMODEW selectedMode{};
     launcher::RefreshStrategy strategy{};
-    if (!launcher::selectPrimaryMode(video->width, video->height, video->hertz.value_or(0.0), selectedMode, strategy)) {
-        recordDiagnostic({L"Display", L"Display preparation failed", ERROR_NOT_SUPPORTED});
-        showStatus(L"Die CS2-Auflösung wird vom Hauptmonitor nicht unterstützt.");
+    const auto support=launcher::checkPrimaryMode(video.width,video.height,video.hertz.value_or(0.0),selectedMode,strategy,&device);
+    if(support==launcher::PrimaryModeSupport::Unsupported){
+        recordDiagnostic({L"Display",L"Display preparation skipped",ERROR_NOT_SUPPORTED});
+        view.log(settings.language==L"en"?L"Windows does not support the game's resolution on the main display. Starting with the current display mode.":
+            L"Windows unterstützt die Spielauflösung auf dem Hauptmonitor nicht. Das Spiel startet mit dem aktuellen Anzeigemodus.",logview::Kind::Warning);
+        return true;
+    }
+    if(support==launcher::PrimaryModeSupport::Unavailable){
+        recordDiagnostic({L"Display",L"Display preparation failed",ERROR_NOT_FOUND});
+        const bool english=settings.language==L"en";
+        const wchar_t* message=english?L"Windows could not verify the display mode on the main monitor.":
+            L"Windows konnte den Anzeigemodus auf dem Hauptmonitor nicht überprüfen.";
+        view.status(message);
+        view.log(message,logview::Kind::Error);
         return false;
     }
     unsigned hz = selectedMode.dmDisplayFrequency;
-    if (strategy != launcher::RefreshStrategy::SavedRefreshRate)
+    if (reconcile && strategy != launcher::RefreshStrategy::SavedRefreshRate)
         view.log(translation::text(L"Unterstützte Bildwiederholrate gewählt:", settings.language == L"en") + L" " + std::to_wstring(hz) + L" Hz");
     auto v4 = displayPathsV4();
     std::vector<topologyv4::Display> target;
@@ -318,7 +518,7 @@ bool prepareDisplayForGame(bool alreadyRunning) {
         if (definitelyMissing(v4.icons) && definitelyMissing(v4.journal) && definitelyMissing(v4.marker)) {
             auto recovery=topologyv4::productionRecover(v4);
             if(recovery.guard==topologyv4::GuardStatus::Ready && recovery.lifecycle==topologyv4::LifecycleResult::Success && definitelyMissing(v4.snapshot))
-                return prepareDisplayForGame(alreadyRunning);
+                return prepareDisplayForGame(alreadyRunning,false);
             recordDiagnostic({L"Display", L"Display preparation failed", recovery.error});
             displayStatus(L"Unvollständige Anzeigesicherung bleibt erhalten; bitte Monitorzustand prüfen.", L"Incomplete display backup retained; check the display state.");
             return false;
@@ -337,6 +537,11 @@ bool prepareDisplayForGame(bool alreadyRunning) {
     if (!topologyv4::makeGamingPlan(target, selectedMode, gamingPlan)) {
         recordDiagnostic({L"Display", L"Display preparation failed", ERROR_NOT_SUPPORTED}); displayStatus(L"Die Monitoranordnung kann für diese Auflösung nicht sicher angepasst werden.", L"The display arrangement cannot be safely adjusted for this resolution."); return false;
     }
+    if(snapshotState==topologyv4::LoadResult::Missing&&topologyv4::topologyExactlyMatches(target,gamingPlan)){
+        recordDiagnostic({L"Display",L"Display preparation skipped",0});
+        view.log(settings.language==L"en"?L"The requested display mode is already active.":L"Der gewünschte Anzeigemodus ist bereits aktiv.");
+        return true;
+    }
     target = std::move(gamingPlan);
     auto active = topologyv4::productionAlreadyActive(v4, target);
     if (active == topologyv4::ActiveStatus::Active) {
@@ -344,7 +549,21 @@ bool prepareDisplayForGame(bool alreadyRunning) {
         return true;
     }
     if (snapshotState == topologyv4::LoadResult::Found) {
-        recordDiagnostic({L"Display", L"Display preparation failed", ERROR_ALREADY_EXISTS}); displayStatus(L"Eine Anzeigesicherung ist vorhanden. Bitte zuerst die Anzeige zurücksetzen.", L"A display backup already exists. Restore the display first."); return false;
+        std::wstring archive;
+        DWORD archiveError=0;
+        const auto archived=reconcile?topologyv4::productionArchiveInactive(v4,archive,archiveError):topologyv4::ArchiveStatus::Blocked;
+        const bool english=settings.language==L"en";
+        if(archived==topologyv4::ArchiveStatus::Archived){
+            view.log(english?L"The original display mode is already active. The old display and icon backups were archived.":
+                L"Der ursprüngliche Anzeigemodus ist bereits aktiv. Die alte Anzeige- und Iconsicherung wurde archiviert.",logview::Kind::Info);
+            return prepareDisplayForGame(alreadyRunning,false);
+        }
+        recordDiagnostic({L"Display",L"Display preparation failed",archiveError?archiveError:ERROR_ALREADY_EXISTS});
+        const wchar_t* message=english?L"A display backup is still active or could not be archived. Restore the display first.":
+            L"Eine Anzeigesicherung ist noch aktiv oder konnte nicht archiviert werden. Bitte zuerst die Anzeige zurücksetzen.";
+        view.status(message);
+        view.log(message,logview::Kind::Error);
+        return false;
     }
     auto windowPositions = launcher::captureSecondaryWindowPositions();
     auto result = topologyv4::productionBegin(v4, target);
@@ -354,7 +573,8 @@ bool prepareDisplayForGame(bool alreadyRunning) {
         recordDiagnostic({L"Display", L"Display preparation failed", result.error});
         reportV4Failure(result, false); return false;
     }
-    view.log(translation::text(L"Anzeigemodus für CS2 vorbereitet.", settings.language == L"en"), logview::Kind::Success);
+    view.log(translation::text(L"Anzeigemodus für das Spiel vorbereitet.", settings.language == L"en"), logview::Kind::Success);
+    newDisplayApplied=true;
     recordDiagnostic({L"Display", L"Display preparation succeeded", 0});
     return true;
 }
@@ -368,6 +588,8 @@ void fitToMonitor(HWND window, HMONITOR monitor) {
     bool right = settings.corner == L"TopRight" || settings.corner == L"BottomRight";
     geometry::Monitor target{L"", info.rcWork, (info.dwFlags & MONITORINFOF_PRIMARY) != 0, dpi};
     RECT bounds = geometry::calculate(target, right);
+    RECT current{};
+    if (GetWindowRect(window, &current) && EqualRect(&current, &bounds)) return;
     SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
                  SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -395,185 +617,17 @@ HMONITOR preferredMonitor() {
     return MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
 }
 
-LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == taskbarCreatedMessage && trayVisible) {
-        if (!tray::add(window, launcherIcon, L"GameCompReady")) { trayVisible = false; ShowWindow(window, SW_SHOWMINIMIZED); }
-        return 0;
-    }
-    switch (message) {
-    case WM_CREATE:
-        view.create(window, reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(window, GWLP_HINSTANCE)));
-        {
-            std::wstring error;
-            bool firstNativeStart = GetFileAttributesW(profiles::path().c_str()) == INVALID_FILE_ATTRIBUTES;
-            settingsReadable = profiles::load(settings, error);
-            if (!settingsReadable) showStatus(error);
-            view.setLanguage(settings.language == L"en");
-            recordDiagnostic({L"Launcher", L"Launcher started", 0});
-            view.setVersion(L"v" CS2_WIDEN(CS2_PRODUCT_VERSION_TEXT) L" · " CS2_WIDEN(CS2_UPDATE_DATE_TEXT));
-            loadPrograms();
-            refreshView();
-            if (settingsReadable) showStatus(L"Bereit");
-            if (settingsReadable && (firstNativeStart || settings.detectedAt.empty() || settings.programs.empty()) && !PostMessageW(window, scanStartMessage, 0, 0)) startScan(window);
-        }
-        fitToMonitor(window, preferredMonitor());
-        return 0;
-    case WM_SIZE:
-        if (wParam == SIZE_MINIMIZED && runInProgress) { ShowWindow(window, SW_RESTORE); return 0; }
-        if (wParam == SIZE_MINIMIZED && settings.minimize == L"Tray") {
-            if (trayVisible || tray::add(window, launcherIcon, L"GameCompReady")) { trayVisible = true; ShowWindow(window, SW_HIDE); return 0; }
-        }
-        view.layout(LOWORD(lParam), HIWORD(lParam));
-        return 0;
-    case tray::CallbackMessage: {
-        const bool en = settings.language == L"en";
-        auto action = tray::handle(window, lParam, en ? L"Open launcher" : L"Launcher öffnen", en ? L"Exit" : L"Beenden");
-        if (action == tray::Action::Restore) {
-            tray::remove(window); trayVisible = false;
-            ShowWindow(window, SW_RESTORE); SetForegroundWindow(window);
-        } else if (action == tray::Action::Exit) SendMessageW(window, WM_CLOSE, 0, 0);
-        return 0;
-    }
-    case WM_VSCROLL:
-        if (view.scroll(wParam)) return 0;
-        break;
-    case scanStartMessage:
-        startScan(window);
-        return 0;
-    case scanDoneMessage: {
-        std::unique_ptr<ScanResult> result(reinterpret_cast<ScanResult*>(lParam));
-        scanInProgress = false;
-        std::wstring error;
-        bool ok = false;
-        try { ok = result && result->ok && saveScanResult(result->apps, error); } catch (...) {}
-        if (ok) apps = std::move(result->apps);
-        for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language}) EnableWindow(GetDlgItem(window, id), TRUE);
-        refreshView();
-        if (!ok) showStatus(error.empty() ? L"Programmsuche fehlgeschlagen; bisherige Erkennung bleibt erhalten." : error);
-        else showStatus(L"Programme erneut gesucht");
-        if (pendingRestore && !runInProgress) { pendingRestore = false; SendMessageW(window, WM_COMMAND, gui::Restore, 0); }
-        return 0;
-    }
-    case WM_COMMAND:
-        if (LOWORD(wParam) == gui::ApplyResolution && HIWORD(wParam) == BN_CLICKED) { view.setApplyResolution(view.applyResolution()); InvalidateRect(window, nullptr, TRUE); return 0; }
-        if (LOWORD(wParam) == gui::ProfileSave) { saveSelection(); refreshView(); return 0; }
-        if (LOWORD(wParam) == gui::ProfileCreate) {
-            if (!settingsReadable) { showStatus(L"Speichern ist wegen eines Lesefehlers gesperrt."); return 0; }
-            wchar_t name[128]{};
-            GetWindowTextW(GetDlgItem(window, gui::ProfileName), name, 128);
-            std::wstring candidate(name);
-            auto first = candidate.find_first_not_of(L" \t\r\n");
-            auto last = candidate.find_last_not_of(L" \t\r\n");
-            if (first == std::wstring::npos) { showStatus(L"Bitte einen Profilnamen eingeben."); return 0; }
-            candidate = candidate.substr(first, last - first + 1);
-            for (const auto& p : settings.profiles) if (_wcsicmp(p.name.c_str(), candidate.c_str()) == 0) {
-                showStatus(L"Dieses Profil existiert bereits."); return 0;
-            }
-            auto* previous = activeProfile();
-            profiles::Profile created = previous ? *previous : profiles::Profile{};
-            created.name = candidate;
-            settings.profiles.push_back(created);
-            settings.active = candidate;
-            saveSelection();
-            SetWindowTextW(GetDlgItem(window, gui::ProfileName), L"");
-            refreshView();
-            return 0;
-        }
-        if (LOWORD(wParam) == gui::ProfileDelete) {
-            if (!settingsReadable) { showStatus(L"Speichern ist wegen eines Lesefehlers gesperrt."); return 0; }
-            if (settings.profiles.size() < 2) { showStatus(L"Das letzte Profil kann nicht gelöscht werden."); return 0; }
-            auto question = translation::text(L"Aktuelles Profil löschen?", settings.language == L"en");
-            if (MessageBoxW(window, question.c_str(), L"GameCompReady", MB_YESNO | MB_ICONQUESTION) != IDYES) return 0;
-            settings.profiles.erase(std::remove_if(settings.profiles.begin(), settings.profiles.end(),
-                [](const profiles::Profile& p) { return p.name == settings.active; }), settings.profiles.end());
-            settings.active = settings.profiles.front().name;
-            std::wstring error;
-            if (!profiles::save(settings, error)) showStatus(error);
-            refreshView();
-            return 0;
-        }
-        if (LOWORD(wParam) == gui::Scan) { captureSelection(); startScan(window); return 0; }
-        if (LOWORD(wParam) == gui::Language) {
-            if (!settingsReadable) { showStatus(L"Einstellungen konnten nicht gelesen werden; Speichern ist gesperrt."); return 0; }
-            captureSelection();
-            auto updated = settings;
-            updated.language = settings.language == L"en" ? L"de" : L"en";
-            std::wstring error;
-            if (!profiles::save(updated, error)) { showStatus(error); return 0; }
-            settings = updated;
-            view.setLanguage(settings.language == L"en");
-            refreshView();
-            showStatus(L"Bereit");
-            InvalidateRect(window, nullptr, TRUE);
-            return 0;
-        }
-        if (LOWORD(wParam) == gui::Settings) {
-            if (!settingsReadable) { showStatus(L"Einstellungen sind wegen eines Lesefehlers gesperrt."); return 0; }
-            captureSelection();
-            wchar_t executable[32768]{};
-            DWORD length = GetModuleFileNameW(nullptr, executable, static_cast<DWORD>(std::size(executable)));
-            auto startupFolder = launcher::userStartup();
-            if (!length || length >= std::size(executable) || startupFolder.empty()) { showStatus(L"Autostartordner konnte nicht gelesen werden."); return 0; }
-            std::wstring target(executable, length), startup = startupFolder + L"\\GameCompReady.lnk";
-            bool existed = GetFileAttributesW(startup.c_str()) != INVALID_FILE_ATTRIBUTES;
-            long ownershipError = 0;
-            bool owned = existed && launcher::shortcutTargets(startup, target, ownershipError);
-            bool enabled = owned;
-            auto updated = settings;
-            if (!settingsdialog::show(window, updated, enabled)) return 0;
-            long error = 0;
-            bool startupOk = true;
-            if (enabled && !owned) startupOk = !existed && launcher::createShortcut(startup, target, L"", target.substr(0, target.find_last_of(L"\\/")), error);
-            if (!enabled && owned) startupOk = launcher::removeOwnedShortcut(startup, target, error);
-            if (!startupOk) { showStatus(L"Autostart konnte nicht geändert werden; bestehende Verknüpfungen bleiben geschützt."); return 0; }
-            std::wstring saveError;
-            if (!profiles::save(updated, saveError)) {
-                long rollbackError = 0;
-                if (enabled && !owned) launcher::removeOwnedShortcut(startup, target, rollbackError);
-                if (!enabled && owned) launcher::createShortcut(startup, target, L"", target.substr(0, target.find_last_of(L"\\/")), rollbackError);
-                showStatus(saveError);
-                return 0;
-            }
-            settings = updated;
-            view.setLanguage(settings.language == L"en");
-            refreshView();
-            fitToMonitor(window, preferredMonitor());
-            showStatus(settings.language == L"en" ? L"Settings saved" : L"Einstellungen gespeichert");
-            return 0;
-        }
-        if (LOWORD(wParam) == gui::Shortcut) {
-            wchar_t executable[32768]{};
-            DWORD length = GetModuleFileNameW(nullptr, executable, static_cast<DWORD>(std::size(executable)));
-            auto desktop = launcher::userDesktop();
-            if (!length || length >= std::size(executable) || desktop.empty()) { showStatus(L"Desktop-Verknüpfung konnte nicht erstellt werden."); return 0; }
-            std::wstring target(executable, length);
-            auto slash = target.find_last_of(L"\\/");
-            const auto directory = target.substr(0, slash);
-            const auto sharedDesktop = launcher::publicDesktop();
-            std::set<std::wstring> privateNames,sharedNames; unsigned long listError=0;
-            if(!launcher::listShortcutNames(desktop,privateNames,listError)||!launcher::listShortcutNames(sharedDesktop,sharedNames,listError)){showStatus(settings.language==L"en"?L"Desktop folder could not be read.":L"Desktopordner konnte nicht gelesen werden.");return 0;}
-            auto createLink = [&](const std::wstring& base,const std::wstring& args) {
-                launcher::ShortcutChoice choice;long error=0;
-                auto probe=[&](const std::wstring& name){auto key=launcher::foldShortcutName(name+L".lnk");if(sharedNames.count(key))return launcher::ShortcutSlot::Occupied;if(!privateNames.count(key))return launcher::ShortcutSlot::Free;auto link=desktop+L"\\"+name+L".lnk";return launcher::shortcutMatches(link,target,args,directory,error)?launcher::ShortcutSlot::Matching:launcher::ShortcutSlot::Occupied;};
-                if(!launcher::chooseShortcutName(base,probe,choice))return false;auto path=desktop+L"\\"+choice.name+L".lnk";if(choice.existing){if(!launcher::updateShortcutIcon(path,target,args,directory,error))return false;}else if(!launcher::createShortcut(path,target,args,directory,error))return false;privateNames.insert(launcher::foldShortcutName(choice.name+L".lnk"));
-                long placement=0;if(!launcher::placeShortcutOnPrimary(choice.name,path,placement)){view.log(settings.language==L"en"?L"Shortcut created, but its position on the primary display could not be confirmed.":L"Verknüpfung erstellt, aber ihre Position auf dem Hauptmonitor konnte nicht bestätigt werden.",logview::Kind::Warning);return false;}return true;
-            };
-            bool mainCreated=createLink(L"GameCompReady",L"");bool resetCreated=createLink(L"GameCompReady Display Reset",L"--restore-display");
-            if(mainCreated&&resetCreated)showStatus(settings.language==L"en"?L"Desktop shortcuts ready on the primary monitor.":L"Desktop-Verknüpfungen auf dem Hauptmonitor bereit.");
-            else showStatus(settings.language==L"en"?L"A shortcut or its position could not be confirmed.":L"Eine Verknüpfung oder ihre Position konnte nicht bestätigt werden.");
-            return 0;
-        }
-        if (LOWORD(wParam) == gui::Diagnostics) {
+void exportDiagnostics(HWND owner) {
             wchar_t filename[32768] = L"GameCompReady-Diagnostics.json";
             OPENFILENAMEW dialog{};
             dialog.lStructSize = sizeof(dialog);
-            dialog.hwndOwner = window;
+            dialog.hwndOwner = owner;
             dialog.lpstrFilter = L"JSON (*.json)\0*.json\0\0";
             dialog.lpstrFile = filename;
             dialog.nMaxFile = static_cast<DWORD>(std::size(filename));
             dialog.lpstrDefExt = L"json";
             dialog.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-            if (!GetSaveFileNameW(&dialog)) return 0;
+            if (!GetSaveFileNameW(&dialog)) return;
             diagnostics::Context context{};
             context.launcherVersion = CS2_WIDEN(CS2_PRODUCT_VERSION_TEXT);
             context.apps = apps;
@@ -594,8 +648,291 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             unsigned long error = 0;
             if (diagnostics::exportJson(filename, context, &error)) showStatus(L"Diagnosebericht erstellt.");
             else showStatus(L"Diagnosebericht konnte nicht erstellt werden oder die Datei existiert bereits.");
+}
+
+void logPriorityCheck(const std::wstring& id,const std::wstring& message,unsigned long error=0) {
+    recordDiagnostic({id,message,error});
+    const auto app=std::find_if(apps.begin(),apps.end(),[&](const auto& entry){return entry.id==id;});
+    const auto& label=app==apps.end()?id:app->name;
+    view.log(label+L" · "+translation::text(message,settings.language==L"en"),
+        error?logview::Kind::Warning:logview::Kind::Info);
+}
+
+DWORD windowProcessId(HWND window) {
+    DWORD processId=0;
+    if(window)GetWindowThreadProcessId(window,&processId);
+    return processId;
+}
+
+void observePriorityForeground(DWORD processId,ULONGLONG now) {
+    if(!processId)return;
+    for(auto& followUp:priorityFollowUps){
+        if(!followUp.watchesForeground())continue;
+        const bool foreground=processId==followUp.target.processId;
+        if(foreground==followUp.foreground)continue;
+        followUp.foreground=foreground;
+        followUp.checkForegroundAt=foreground?now+foregroundSettleMs:0;
+    }
+}
+
+void CALLBACK priorityForegroundChanged(HWINEVENTHOOK,DWORD,HWND window,LONG,LONG,DWORD,DWORD) {
+    observePriorityForeground(windowProcessId(window),GetTickCount64());
+}
+
+void removePriorityForegroundHook() {
+    if(!priorityForegroundHook)return;
+    UnhookWinEvent(priorityForegroundHook);
+    priorityForegroundHook=nullptr;
+}
+
+bool finishPriorityCheck(GamePriorityFollowUp& followUp,ULONGLONG now,DWORD foregroundPid) {
+    const bool watch=followUp.watchesForeground();
+    if(watch&&!followUp.target.running())return true;
+    const bool timed=followUp.check<std::size(priorityChecksMs)
+        && now-followUp.started>=priorityChecksMs[followUp.check];
+    const bool returned=watch && foregroundPid==followUp.target.processId
+        && followUp.checkForegroundAt && now>=followUp.checkForegroundAt;
+    if(!timed&&!returned)return false;
+    if(timed)++followUp.check;
+    if(returned)followUp.checkForegroundAt=0;
+
+    const auto result=followUp.target.verify();
+    switch(result.state){
+    case runner::PriorityState::Exited:
+        return true;
+    case runner::PriorityState::Failed:
+        logPriorityCheck(followUp.id,L"Could not confirm high priority",result.error);
+        return !watch;
+    case runner::PriorityState::Restored:
+        logPriorityCheck(followUp.id,returned
+            ? L"High priority restored after returning to the game"
+            : L"High priority restored after launch");
+        break;
+    case runner::PriorityState::High:
+        logPriorityCheck(followUp.id,returned
+            ? L"High priority verified after returning to the game"
+            : L"High priority verified after launch");
+        break;
+    }
+    return !watch && followUp.check==std::size(priorityChecksMs);
+}
+
+void handlePriorityTimer(HWND window) {
+    const auto now=GetTickCount64();
+    const auto foregroundPid=windowProcessId(GetForegroundWindow());
+    observePriorityForeground(foregroundPid,now);
+    for(auto followUp=priorityFollowUps.begin();followUp!=priorityFollowUps.end();){
+        if(finishPriorityCheck(*followUp,now,foregroundPid))followUp=priorityFollowUps.erase(followUp);
+        else ++followUp;
+    }
+    if(std::none_of(priorityFollowUps.begin(),priorityFollowUps.end(),
+        [](const auto& followUp){return followUp.watchesForeground();}))removePriorityForegroundHook();
+    if(priorityFollowUps.empty()){
+        KillTimer(window,priorityTimer);
+        const bool closeAfterLaunch=exitAfterPriorityChecks;
+        exitAfterPriorityChecks=false;
+        if(closeAfterLaunch&&settings.exitAfterLaunch&&!runInProgress&&!scanInProgress)
+            SendMessageW(window,WM_CLOSE,0,0);
+    }
+}
+
+LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message == taskbarCreatedMessage && trayVisible) {
+        if (!tray::add(window, launcherIcon, L"GameCompReady")) { trayVisible = false; ShowWindow(window, SW_SHOWMINIMIZED); }
+        return 0;
+    }
+    switch (message) {
+    case WM_TIMER:
+        if(wParam==updateTimer){handleUpdateTimer(window);return 0;}
+        if(wParam==priorityTimer){handlePriorityTimer(window);return 0;}
+        break;
+    case WM_CREATE:
+        view.create(window, reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(window, GWLP_HINSTANCE)));
+        {
+            std::wstring error;
+            bool firstNativeStart = GetFileAttributesW(profiles::path().c_str()) == INVALID_FILE_ATTRIBUTES;
+            settingsReadable = profiles::load(settings, error);
+            if (!settingsReadable) showStatus(error);
+            view.setLanguage(settings.language == L"en");
+            recordDiagnostic({L"Launcher", L"Launcher started", 0});
+            view.setVersion(L"v" CS2_WIDEN(CS2_PRODUCT_VERSION_TEXT) L" · " CS2_WIDEN(CS2_UPDATE_DATE_TEXT));
+            loadPrograms();
+            refreshView();
+            if (settingsReadable) showStatus(L"Bereit");
+            bool catalogChanged=std::any_of(apps.begin(),apps.end(),[](const programs::App& app){return settings.programs.find(app.id)==settings.programs.end();});
+            if (settingsReadable && (firstNativeStart || settings.detectedAt.empty() || settings.programs.empty() || catalogChanged) && !PostMessageW(window, scanStartMessage, 0, 0)) startScan(window);
+        }
+        fitToMonitor(window, preferredMonitor());
+        return 0;
+    case WM_SIZE:
+        if (wParam == SIZE_MINIMIZED && runInProgress) { ShowWindow(window, SW_RESTORE); return 0; }
+        if (wParam == SIZE_MINIMIZED && settings.minimize == L"Tray") {
+            if (trayVisible || tray::add(window, launcherIcon, L"GameCompReady")) { trayVisible = true; ShowWindow(window, SW_HIDE); return 0; }
+        }
+        if (wParam == SIZE_MINIMIZED) return 0;
+        view.layout(LOWORD(lParam), HIWORD(lParam));
+        return 0;
+    case tray::CallbackMessage: {
+        const bool en = settings.language == L"en";
+        auto action = tray::handle(window, lParam, en ? L"Open launcher" : L"Launcher öffnen", en ? L"Exit" : L"Beenden");
+        if (action == tray::Action::Restore) {
+            tray::remove(window); trayVisible = false;
+            ShowWindow(window, SW_RESTORE); SetForegroundWindow(window);
+        } else if (action == tray::Action::Exit) SendMessageW(window, WM_CLOSE, 0, 0);
+        return 0;
+    }
+    case WM_VSCROLL:
+        if (view.scroll(wParam)) return 0;
+        break;
+    case WM_MOUSEWHEEL:
+        if (view.scroll(GET_WHEEL_DELTA_WPARAM(wParam)>0 ? SB_LINEUP : SB_LINEDOWN)) return 0;
+        break;
+    case scanStartMessage:
+        startScan(window);
+        return 0;
+    case scanDoneMessage: {
+        std::unique_ptr<ScanResult> result(reinterpret_cast<ScanResult*>(lParam));
+        scanInProgress = false;
+        std::wstring error;
+        bool ok = false;
+        try { ok = result && result->ok && saveScanResult(result->apps, error); } catch (...) {}
+        if (ok) apps = std::move(result->apps);
+        for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language}) EnableWindow(GetDlgItem(window, id), TRUE);
+        refreshView();
+        if (!ok) showStatus(error.empty() ? L"Programmsuche fehlgeschlagen; bisherige Erkennung bleibt erhalten." : error);
+        else showStatus(L"Programme erneut gesucht");
+        if (pendingRestore && !runInProgress) { pendingRestore = false; SendMessageW(window, WM_COMMAND, gui::Restore, 0); }
+        return 0;
+    }
+    case WM_COMMAND:
+        if(LOWORD(wParam)>=gui::ResolutionFirst&&LOWORD(wParam)<gui::ResolutionFirst+apps.size()&&HIWORD(wParam)==BN_CLICKED){
+            profileDirty=true;
             return 0;
         }
+        if (LOWORD(wParam) == gui::ApplyResolution && HIWORD(wParam) == BN_CLICKED) { profileDirty=true; return 0; }
+        if (LOWORD(wParam) == gui::ProfileSave) { saveSelection(); refreshView(); return 0; }
+        if (LOWORD(wParam) == gui::ProfileCreate) {
+            if (!settingsReadable) { showStatus(L"Speichern ist wegen eines Lesefehlers gesperrt."); return 0; }
+            wchar_t name[128]{};
+            GetWindowTextW(GetDlgItem(window, gui::ProfileName), name, 128);
+            std::wstring candidate(name);
+            auto first = candidate.find_first_not_of(L" \t\r\n");
+            auto last = candidate.find_last_not_of(L" \t\r\n");
+            if (first == std::wstring::npos) { showStatus(L"Bitte einen Profilnamen eingeben."); return 0; }
+            candidate = candidate.substr(first, last - first + 1);
+            for (const auto& p : settings.profiles) if (_wcsicmp(p.name.c_str(), candidate.c_str()) == 0) {
+                showStatus(L"Dieses Profil existiert bereits."); return 0;
+            }
+            auto* previous = activeProfile();
+            profiles::Profile created = previous ? *previous : profiles::Profile{};
+            created.name = candidate;
+            captureSelection(created);
+            auto updated=settings;
+            updated.profiles.push_back(std::move(created));
+            updated.active=candidate;
+            std::wstring error;
+            if(!profiles::save(updated,error)){showStatus(error);return 0;}
+            settings=std::move(updated);
+            profileDirty=false;
+            showStatus(L"Profil gespeichert");
+            SetWindowTextW(GetDlgItem(window, gui::ProfileName), L"");
+            refreshView();
+            return 0;
+        }
+        if (LOWORD(wParam) == gui::ProfileDelete) {
+            if (!settingsReadable) { showStatus(L"Speichern ist wegen eines Lesefehlers gesperrt."); return 0; }
+            if (settings.profiles.size() < 2) { showStatus(L"Das letzte Profil kann nicht gelöscht werden."); return 0; }
+            auto question = translation::text(L"Aktuelles Profil löschen?", settings.language == L"en");
+            if (MessageBoxW(window, question.c_str(), L"GameCompReady", MB_YESNO | MB_ICONQUESTION) != IDYES) return 0;
+            auto updated=settings;
+            updated.profiles.erase(std::remove_if(updated.profiles.begin(),updated.profiles.end(),
+                [&](const profiles::Profile& profile){return profile.name==updated.active;}),updated.profiles.end());
+            updated.active=updated.profiles.front().name;
+            std::wstring error;
+            if(!profiles::save(updated,error)){showStatus(error);return 0;}
+            settings=std::move(updated);
+            profileDirty=false;
+            refreshView();
+            return 0;
+        }
+        if (LOWORD(wParam) == gui::Scan) { captureSelection(); startScan(window); return 0; }
+        if (LOWORD(wParam) == gui::Language) {
+            if (!settingsReadable) { showStatus(L"Einstellungen konnten nicht gelesen werden; Speichern ist gesperrt."); return 0; }
+            captureSelection();
+            auto updated = settings;
+            updated.language = settings.language == L"en" ? L"de" : L"en";
+            std::wstring error;
+            if (!profiles::save(updated, error)) { showStatus(error); return 0; }
+            settings = updated;
+            refreshLanguage();
+            showStatus(L"Bereit");
+            return 0;
+        }
+        if (LOWORD(wParam) == gui::Settings) {
+            if (!settingsReadable) { showStatus(L"Einstellungen sind wegen eines Lesefehlers gesperrt."); return 0; }
+            captureSelection();
+            wchar_t executable[32768]{};
+            DWORD length = GetModuleFileNameW(nullptr, executable, static_cast<DWORD>(std::size(executable)));
+            auto startupFolder = launcher::userStartup();
+            if (!length || length >= std::size(executable) || startupFolder.empty()) { showStatus(L"Autostartordner konnte nicht gelesen werden."); return 0; }
+            std::wstring target(executable, length), startup = startupFolder + L"\\GameCompReady.lnk";
+            bool existed = GetFileAttributesW(startup.c_str()) != INVALID_FILE_ATTRIBUTES;
+            long ownershipError = 0;
+            bool owned = existed && launcher::shortcutTargets(startup, target, ownershipError);
+            bool enabled = owned;
+            auto updated = settings;
+            bool requestedCheck=false;
+            updateUiOpen=true;
+            bool accepted=settingsdialog::show(window,updated,enabled,exportDiagnostics,&requestedCheck);
+            updateUiOpen=false;
+            if(requestedCheck)beginUpdateCheck(window,true);
+            if(!accepted)return 0;
+            long error = 0;
+            bool startupOk = true;
+            if (enabled && !owned) startupOk = !existed && launcher::createShortcut(startup, target, L"", target.substr(0, target.find_last_of(L"\\/")), error);
+            if (!enabled && owned) startupOk = launcher::removeOwnedShortcut(startup, target, error);
+            if (!startupOk) { showStatus(L"Autostart konnte nicht geändert werden; bestehende Verknüpfungen bleiben geschützt."); return 0; }
+            std::wstring saveError;
+            if (!profiles::save(updated, saveError)) {
+                long rollbackError = 0;
+                if (enabled && !owned) launcher::removeOwnedShortcut(startup, target, rollbackError);
+                if (!enabled && owned) launcher::createShortcut(startup, target, L"", target.substr(0, target.find_last_of(L"\\/")), rollbackError);
+                showStatus(saveError);
+                return 0;
+            }
+            const bool languageChanged=updated.language!=settings.language;
+            const bool placementChanged=updated.monitor!=settings.monitor||updated.corner!=settings.corner;
+            settings = updated;
+            if (languageChanged) refreshLanguage();
+            if (placementChanged) fitToMonitor(window, preferredMonitor());
+            showStatus(settings.language == L"en" ? L"Settings saved" : L"Einstellungen gespeichert");
+            return 0;
+        }
+        if (LOWORD(wParam) == gui::Shortcut) {
+            wchar_t executable[32768]{};
+            DWORD length = GetModuleFileNameW(nullptr, executable, static_cast<DWORD>(std::size(executable)));
+            auto desktop = launcher::userDesktop();
+            if (!length || length >= std::size(executable) || desktop.empty()) { showStatus(L"Desktop-Verknüpfung konnte nicht erstellt werden."); return 0; }
+            std::wstring target(executable, length);
+            auto slash = target.find_last_of(L"\\/");
+            const auto directory = target.substr(0, slash);
+            const auto sharedDesktop = launcher::publicDesktop();
+            std::set<std::wstring> privateNames,sharedNames; unsigned long listError=0;
+            if(!launcher::listShortcutNames(desktop,privateNames,listError)||!launcher::listShortcutNames(sharedDesktop,sharedNames,listError)){showStatus(settings.language==L"en"?L"Desktop folder could not be read.":L"Desktopordner konnte nicht gelesen werden.");return 0;}
+            auto createLink = [&](const std::wstring& base,const std::wstring& args) {
+                launcher::ShortcutChoice choice;long error=0;
+                auto probe=[&](const std::wstring& name){auto key=launcher::foldShortcutName(name+L".lnk");if(sharedNames.count(key))return launcher::ShortcutSlot::Occupied;if(!privateNames.count(key))return launcher::ShortcutSlot::Free;auto link=desktop+L"\\"+name+L".lnk";return launcher::shortcutMatches(link,target,args,directory,error)?launcher::ShortcutSlot::Matching:launcher::ShortcutSlot::Occupied;};
+                if(!launcher::chooseShortcutName(base,probe,choice))return false;auto path=desktop+L"\\"+choice.name+L".lnk";if(choice.existing){if(!launcher::updateShortcutIcon(path,target,args,directory,error))return false;}else if(!launcher::createShortcut(path,target,args,directory,error))return false;privateNames.insert(launcher::foldShortcutName(choice.name+L".lnk"));
+                long placement=0;if(!launcher::placeShortcutOnPrimary(choice.name,path,placement)){view.log(settings.language==L"en"?L"Shortcut created, but its position on the primary display could not be confirmed.":L"Verknüpfung erstellt, aber ihre Position auf dem Hauptmonitor konnte nicht bestätigt werden.",logview::Kind::Warning);return false;}return true;
+            };
+            const bool mainCreated=createLink(L"GCR",L"");
+            const bool resetCreated=createLink(L"GCR Display Reset",L"--restore-display");
+            if(mainCreated&&resetCreated)showStatus(settings.language==L"en"?L"Desktop shortcuts ready on the primary monitor.":L"Desktop-Verknüpfungen auf dem Hauptmonitor bereit.");
+            else showStatus(settings.language==L"en"?L"A shortcut or its position could not be confirmed.":L"Eine Verknüpfung oder ihre Position konnte nicht bestätigt werden.");
+            return 0;
+        }
+        if (LOWORD(wParam) == gui::Diagnostics) { infodialog::show(window, settings.language == L"en", apps); return 0; }
+        if (LOWORD(wParam) == gui::MissingToggle) { view.toggleMissing(); return 0; }
         if (LOWORD(wParam) == gui::Restore) {
             if (runInProgress) return 0;
 #ifdef CS2_NATIVE_TESTING
@@ -616,7 +953,9 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             flowOps.reset = [&v4](){ return topologyv4::productionReset(v4); };
             auto windowPositions = launcher::captureSecondaryWindowPositions();
             auto flow = displayflow::restore(flowOps);
-            auto windowsRestored = launcher::restoreSecondaryWindowPositions(windowPositions);
+            launcher::WindowRestoreResult windowsRestored{};
+            if(flow.outcome==displayflow::Outcome::Restored||flow.outcome==displayflow::Outcome::RecoveryCompleted)
+                windowsRestored=launcher::restoreSecondaryWindowPositions(windowPositions);
             if (windowsRestored.failed) view.log(settings.language == L"en" ? L"Some secondary-monitor windows could not be restored." : L"Einige Fenster auf Nebenmonitoren konnten nicht zurückgesetzt werden.", logview::Kind::Warning);
             if (flow.outcome != displayflow::Outcome::LegacyNeeded) {
                 if (flow.outcome == displayflow::Outcome::Restored) {
@@ -638,7 +977,9 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             }
             auto legacyWindowPositions = launcher::captureSecondaryWindowPositions();
             auto result = launcher::restoreDisplaySession(paths, displayOperations(paths, 0, 0, 0));
-            auto legacyWindowsRestored = launcher::restoreSecondaryWindowPositions(legacyWindowPositions);
+            launcher::WindowRestoreResult legacyWindowsRestored{};
+            if(result==launcher::DisplayControllerStatus::Restored||result==launcher::DisplayControllerStatus::RestoreIconsFailed)
+                legacyWindowsRestored=launcher::restoreSecondaryWindowPositions(legacyWindowPositions);
             if (legacyWindowsRestored.failed) view.log(settings.language == L"en" ? L"Some secondary-monitor windows could not be restored." : L"Einige Fenster auf Nebenmonitoren konnten nicht zurückgesetzt werden.", logview::Kind::Warning);
             if (result == launcher::DisplayControllerStatus::Restored)
                 recordDiagnostic({L"Display", L"Display restore succeeded", 0});
@@ -658,22 +999,25 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             auto index = SendMessageW(picker, CB_GETCURSEL, 0, 0);
             if (index >= 0 && static_cast<size_t>(index) < settings.profiles.size()) {
                 settings.active = settings.profiles[static_cast<size_t>(index)].name;
+                profileDirty=false;
                 refreshView();
             }
             return 0;
         }
         if (LOWORD(wParam) >= gui::AppFirst && LOWORD(wParam) < gui::AppFirst + apps.size()) {
+            profileDirty=true;
             auto selected = view.selectedApps();
-            auto cs2 = std::find_if(apps.begin(), apps.end(), [](const programs::App& a) { return a.id == L"CS2"; });
-            auto steam = std::find_if(apps.begin(), apps.end(), [](const programs::App& a) { return a.id == L"Steam"; });
-            if (cs2 != apps.end() && steam != apps.end()) {
-                auto cs2Index = static_cast<int>(std::distance(apps.begin(), cs2));
-                auto steamIndex = static_cast<size_t>(std::distance(apps.begin(), steam));
-                bool selectedCs2 = std::find(selected.begin(), selected.end(), cs2Index) != selected.end();
-                bool selectedSteam = std::find(selected.begin(), selected.end(), static_cast<int>(steamIndex)) != selected.end();
-                view.setAppState(steamIndex, selectedCs2 || selectedSteam, !selectedCs2 && !steam->path.empty());
+            std::wstring selectedGame;
+            for(int index:selected) if(index>=0 && static_cast<size_t>(index)<apps.size() && programs::isGame(apps[static_cast<size_t>(index)])){selectedGame=apps[static_cast<size_t>(index)].id;break;}
+            std::vector<std::wstring> required;
+            for(int index:selected) if(index>=0 && static_cast<size_t>(index)<apps.size())
+                for(const auto& id:programs::dependencyIds(apps[static_cast<size_t>(index)])) if(std::find(required.begin(),required.end(),id)==required.end()) required.push_back(id);
+            for(size_t i=0;i<apps.size();++i) {
+                bool checked=std::find(selected.begin(),selected.end(),static_cast<int>(i))!=selected.end();bool available=!apps[i].path.empty()||programs::running(apps[i]);
+                if(apps[i].id==L"Steam"||apps[i].id==L"Riot"||apps[i].id==L"Ubisoft") {bool needed=std::find(required.begin(),required.end(),apps[i].id)!=required.end();view.setAppState(i,needed||checked,!needed&&available);}
+                else if(programs::isGame(apps[i])) {bool chosen=apps[i].id==selectedGame;view.setAppState(i,checked&&chosen,available&&(selectedGame.empty()||chosen));}
             }
-            InvalidateRect(window, nullptr, TRUE);
+            view.refreshAppRow(static_cast<size_t>(LOWORD(wParam)-gui::AppFirst));
             return 0;
         }
         if (LOWORD(wParam) == gui::Run) {
@@ -684,7 +1028,9 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             for (int i : view.selectedApps()) if (i >= 0 && static_cast<size_t>(i) < apps.size()) selected.push_back(apps[static_cast<size_t>(i)].id);
             if (selected.empty()) { showStatus(L"Bitte Programme auswählen."); return 0; }
             saveSelection();
-            bool applyResolution = view.applyResolution();
+            runningGameId.clear();for(const auto& app:apps)if(programs::isGame(app)&&std::find(selected.begin(),selected.end(),app.id)!=selected.end()){runningGameId=app.id;break;}
+            auto selectedModes=view.selectedGameResolutions();
+            bool applyResolution=!runningGameId.empty()&&std::find(selectedModes.begin(),selectedModes.end(),runningGameId)!=selectedModes.end();
             auto snapshot = apps;
             runningSelection = selected;
             appResults.clear();
@@ -693,12 +1039,16 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             view.logHeading(settings.language == L"en" ? L"Preparation" : L"Vorbereitung");
             gameWindowReady = false;
             gameHeadingShown = false;
+            newDisplayApplied=false;
+            gameStartRejected=false;
 #ifdef CS2_NATIVE_TESTING
             wchar_t simulateFlag[2]{};
             simulatedRun = GetEnvironmentVariableW(L"CS2_LAUNCHER_TEST_SIMULATE_RUN", simulateFlag, 2) == 1 && simulateFlag[0] == L'1';
 #endif
             bool simulate = simulatedRun;
+            exitAfterPriorityChecks = false;
             runInProgress = true;
+            faceitCancel.store(false);
             for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language})
                 EnableWindow(GetDlgItem(window, id), FALSE);
             for (size_t i = 0; i < apps.size(); ++i) EnableWindow(GetDlgItem(window, gui::AppFirst + static_cast<int>(i)), FALSE);
@@ -707,8 +1057,21 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             std::thread([window, selected, snapshot, applyResolution, simulate]() {
                 HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
                 auto dependencies = runner::systemDependencies();
-                dependencies.confirmAntiCheatReady = [window, simulate]() {
-                    return simulate || faceit::waitForConnected(10000) || asyncui::request(window, confirmAntiCheatMessage, false);
+                dependencies.schedulePriorityChecks=[window](const std::wstring& id,runner::GamePriorityTarget target) {
+                    auto followUp=std::make_unique<GamePriorityFollowUp>(GamePriorityFollowUp{id,std::move(target),GetTickCount64()});
+                    if(PostMessageW(window,priorityChecksMessage,0,reinterpret_cast<LPARAM>(followUp.get())))
+                        followUp.release();
+                };
+                dependencies.confirmAntiCheatReady = [window, simulate, snapshot]() {
+                    if (simulate) return true;
+                    auto ac = std::find_if(snapshot.begin(), snapshot.end(), [](const programs::App& a) { return a.id == L"AntiCheat"; });
+                    if (ac == snapshot.end()) return false;
+                    faceitWaiting.store(true);
+                    PostMessageW(window, faceitWaitMessage, 1, 0);
+                    bool ready = faceit::waitUntilReady([](){return faceitCancel.load();}, [&](){return programs::running(*ac);}, [](){return faceit::waitForConnected(3000);}, [](){Sleep(250);});
+                    faceitWaiting.store(false);
+                    PostMessageW(window, faceitWaitMessage, 0, 0);
+                    return ready && !faceitCancel.load();
                 };
                 if (simulate) {
                     dependencies.running = [](const programs::App&) { return true; };
@@ -716,7 +1079,8 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
                     dependencies.fileExists = [](const std::wstring&) { return true; };
                     dependencies.gameWindowReady = []() { return true; };
                     dependencies.discordWindowReady = []() { return true; };
-                    dependencies.setGamePriority = []() { return true; };
+                    dependencies.setGamePriority = [](const programs::App&,unsigned long*) { return true; };
+                    dependencies.gameProcessReady = {};
                 }
                 bool ok = runner::run(snapshot, selected, [window](const runner::Event& event) {
                     auto copy = new runner::Event(event);
@@ -725,7 +1089,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
                     return simulate || !applyResolution || asyncui::request(window, prepareGameMessage, alreadyRunning);
                 });
                 if (SUCCEEDED(com)) CoUninitialize();
-                bool hasGame = std::find(selected.begin(), selected.end(), L"CS2") != selected.end();
+                bool hasGame = std::any_of(snapshot.begin(), snapshot.end(), [&](const programs::App& app){return programs::isGame(app) && std::find(selected.begin(),selected.end(),app.id)!=selected.end();});
                 PostMessageW(window, runFinishedMessage, ok ? 1 : 0, hasGame ? 1 : 0);
             }).detach();
             return 0;
@@ -737,14 +1101,14 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             return prepareDisplayForGame(alreadyRunning);
         });
         return 0;
-    case confirmAntiCheatMessage:
-        asyncui::complete(lParam, [window](bool) {
-            const bool english = settings.language == L"en";
-            const wchar_t* message = english
-                ? L"Wait until FACEIT Anti-Cheat has finished loading and shows Connected.\n\nSelect Yes only then to start CS2. Select No to cancel the game launch."
-                : L"Warte, bis FACEIT Anti-Cheat vollständig geladen ist und Connected anzeigt.\n\nErst dann Ja wählen, um CS2 zu starten. Mit Nein wird der Spielstart abgebrochen.";
-            return MessageBoxW(window, message, L"FACEIT Anti-Cheat", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
-        });
+    case faceitWaitMessage:
+        if (wParam) {
+            SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            view.log(settings.language == L"en" ? L"FACEIT Anti-Cheat: Open Anti-Cheat, sign in and wait for Connected. The game starts automatically when detected. Close this window to cancel." : L"FACEIT Anti-Cheat: Anti-Cheat öffnen, anmelden und auf Connected warten. Das Spiel startet automatisch, sobald der Status erkannt wird. Fenster schließen bricht den Start ab.", logview::Kind::Info);
+            view.status(settings.language == L"en" ? L"Waiting for FACEIT Anti-Cheat sign-in ..." : L"Warte auf FACEIT Anti-Cheat-Anmeldung ...");
+        } else if (runInProgress) {
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
         return 0;
     case externalRestoreMessage:
 #ifdef CS2_NATIVE_TESTING
@@ -756,12 +1120,30 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
 #ifdef CS2_NATIVE_TESTING
         } }
 #endif
-        if (runInProgress || scanInProgress) { pendingRestore = true; showStatus(scanInProgress ? (settings.language == L"en" ? L"Display will be restored after the app search." : L"Anzeige wird nach Abschluss der Programmsuche zurückgesetzt.") : L"Anzeige wird nach Abschluss des Starts zurückgesetzt."); return 0; }
+        if (runInProgress || scanInProgress) { pendingRestore = true; if(runInProgress&&faceitWaiting.load())faceitCancel.store(true); showStatus(scanInProgress ? (settings.language == L"en" ? L"Display will be restored after the app search." : L"Anzeige wird nach Abschluss der Programmsuche zurückgesetzt.") : L"Anzeige wird nach Abschluss des Starts zurückgesetzt."); return 0; }
         SendMessageW(window, WM_COMMAND, gui::Restore, 0);
         return 0;
+    case priorityChecksMessage: {
+        std::unique_ptr<GamePriorityFollowUp> followUp(reinterpret_cast<GamePriorityFollowUp*>(lParam));
+        if(priorityFollowUps.empty()&&!SetTimer(window,priorityTimer,250,nullptr)) {
+            const auto error=GetLastError();
+            logPriorityCheck(followUp->id,L"Could not schedule high priority checks",error?error:ERROR_GEN_FAILURE);
+        } else {
+            if(followUp->watchesForeground()){
+                followUp->foreground=windowProcessId(GetForegroundWindow())==followUp->target.processId;
+                if(!priorityForegroundHook)priorityForegroundHook=SetWinEventHook(
+                    EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
+                    priorityForegroundChanged,0,0,WINEVENT_OUTOFCONTEXT);
+            }
+            priorityFollowUps.push_back(std::move(*followUp));
+        }
+        return 0;
+    }
     case runEventMessage: {
         auto* event = reinterpret_cast<runner::Event*>(lParam);
         if (event) {
+            if(event->status==runner::Status::Error&&event->id==runningGameId&&
+               (event->message==L"Could not start"||event->message==L"Could not start game"))gameStartRejected=true;
             if (!gameHeadingShown && event->id == L"CS2" && (event->status == runner::Status::Started || event->status == runner::Status::AlreadyRunning)) {
                 view.logHeading(settings.language == L"en" ? L"Game launch" : L"Spielstart");
                 gameHeadingShown = true;
@@ -820,15 +1202,34 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         keepVisible = GetEnvironmentVariableW(L"CS2_LAUNCHER_TEST_KEEP_WINDOW", keepFlag, 2) == 1 && keepFlag[0] == L'1';
 #endif
         if (pendingRestore) { pendingRestore = false; SendMessageW(window, WM_COMMAND, gui::Restore, 0); }
+        else if(newDisplayApplied&&gameStartRejected){
+            const auto failed=std::find_if(apps.begin(),apps.end(),[](const auto& app){return app.id==runningGameId;});
+            if(failed!=apps.end()&&!programs::running(*failed)){
+                view.log(settings.language==L"en"?L"The game start was rejected. Restoring the previous display mode.":
+                    L"Der Spielstart wurde abgewiesen. Die vorherige Anzeige wird wiederhergestellt.",logview::Kind::Warning);
+                SendMessageW(window,WM_COMMAND,gui::Restore,0);
+            }
+        }
+        else if (success && !keepVisible && settings.exitAfterLaunch) {
+            if(priorityFollowUps.empty())SendMessageW(window,WM_CLOSE,0,0);
+            else {exitAfterPriorityChecks=true;ShowWindow(window,SW_MINIMIZE);}
+        }
         else if (success && lParam && !keepVisible) ShowWindow(window, SW_MINIMIZE);
         return 0;
     }
     case WM_CLOSE:
+        if (runInProgress && faceitWaiting.load()) { faceitCancel.store(true); view.status(settings.language == L"en" ? L"Cancelling launch ..." : L"Start wird abgebrochen ..."); return 0; }
         if (scanInProgress) { showStatus(L"Bitte warten, bis die Programmsuche abgeschlossen ist."); return 0; }
         if (runInProgress) { showStatus(L"Bitte warten, bis der Start abgeschlossen ist."); return 0; }
         break;
     case WM_DISPLAYCHANGE:
         fitToMonitor(window, preferredMonitor());
+        if(!runInProgress&&!scanInProgress){
+            if(auto* profile=activeProfile()){
+                captureResolutionSelection(*profile);
+                refreshResolutionView(*profile);
+            }
+        }
         return 0;
     case WM_EXITSIZEMOVE:
         fitToMonitor(window, MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY));
@@ -837,12 +1238,8 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         fitToMonitor(window, MonitorFromRect(reinterpret_cast<RECT*>(lParam), MONITOR_DEFAULTTOPRIMARY));
         { RECT client{}; GetClientRect(window, &client); view.layout(client.right, client.bottom); }
         return 0;
-    case WM_ERASEBKGND: {
-        RECT area{};
-        GetClientRect(window, &area);
-        FillRect(reinterpret_cast<HDC>(wParam), &area, backgroundBrush);
-        return 1;
-    }
+    // Paint the background together with the decorations in one pass.
+    case WM_ERASEBKGND: return 1;
     case WM_CTLCOLORLISTBOX:
     case WM_CTLCOLORSTATIC:
     case WM_CTLCOLOREDIT:
@@ -858,11 +1255,29 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
     case WM_PAINT: {
         PAINTSTRUCT paint{};
         HDC dc = BeginPaint(window, &paint);
-        view.paint(dc);
+        if (!IsRectEmpty(&paint.rcPaint)) {
+            HDC bufferDc=nullptr;
+            auto buffer=BeginBufferedPaint(dc,&paint.rcPaint,BPBF_COMPATIBLEBITMAP,nullptr,&bufferDc);
+            HDC target=buffer?bufferDc:dc;
+            FillRect(target,&paint.rcPaint,backgroundBrush);
+            view.paint(target);
+            if(buffer) EndBufferedPaint(buffer,TRUE);
+        }
         EndPaint(window, &paint);
         return 0;
     }
+    case WM_PRINTCLIENT: {
+        RECT area{};
+        GetClientRect(window,&area);
+        HDC dc=reinterpret_cast<HDC>(wParam);
+        FillRect(dc,&area,backgroundBrush);
+        view.paint(dc);
+        return 0;
+    }
     case WM_DESTROY:
+        KillTimer(window,priorityTimer);
+        removePriorityForegroundHook();
+        priorityFollowUps.clear();
         if (trayVisible) tray::remove(window);
         PostQuitMessage(0);
         return 0;
@@ -876,9 +1291,13 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     bool restoreRequested = false;
     int argumentCount = 0;
+    std::wstring updateReady;
     auto arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (arguments) {
-        for (int i = 1; i < argumentCount; ++i) if (_wcsicmp(arguments[i], L"--restore-display") == 0) restoreRequested = true;
+        for(int i=1;i<argumentCount;++i){
+            if(_wcsicmp(arguments[i],L"--restore-display")==0)restoreRequested=true;
+            else if(wcscmp(arguments[i],L"--update-ready")==0&&i+1<argumentCount)updateReady=arguments[++i];
+        }
         LocalFree(arguments);
     }
     std::wstring mutexName = L"Local\\MiniScripts.CS2Launcher.NativeFull";
@@ -924,20 +1343,32 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     cls.hIconSm = launcherIcon;
     if (!RegisterClassExW(&cls)) return 1;
     HWND window = CreateWindowExW(0, windowClass, L"GameCompReady",
-                                  WS_OVERLAPPEDWINDOW | WS_VSCROLL, CW_USEDEFAULT, CW_USEDEFAULT,
+                                  WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                                   856, 900, nullptr, nullptr, instance, nullptr);
     if (!window) return 1;
+    const bool bufferedPaintInitialized=SUCCEEDED(BufferedPaintInit());
     BOOL dark = TRUE;
     if (FAILED(DwmSetWindowAttribute(window, 20, &dark, sizeof(dark))))
         DwmSetWindowAttribute(window, 19, &dark, sizeof(dark));
     ShowWindow(window, show);
     UpdateWindow(window);
-    if (restoreRequested) PostMessageW(window, externalRestoreMessage, 0, 0);
+    if(restoreRequested)PostMessageW(window,externalRestoreMessage,0,0);
+    else {
+        updates::signalReady(updateReady);
+#ifndef CS2_NATIVE_TESTING
+        beginUpdateCheck(window,false);
+#endif
+    }
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+    if(updateDownload.valid()){
+        try{if(auto staged=updateDownload.get())updates::discard(*staged);}catch(...){}
+    }
+    if(updateCheck.valid())updateCheck.wait();
+    if(bufferedPaintInitialized)BufferedPaintUnInit();
     DeleteObject(titleFont);
     DeleteObject(backgroundBrush);
     if (SUCCEEDED(com)) CoUninitialize();

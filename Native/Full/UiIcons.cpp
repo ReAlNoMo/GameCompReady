@@ -90,10 +90,98 @@ bool draw(HDC dc,const RECT& bounds,UINT dpi,Icon icon,COLORREF color,int logica
    g.DrawArc(&pen,8.0f,6.0f,8.0f,7.0f,190.0f,255.0f);
    stroke(g,pen,{{7.5f,7},{8,10},{11,9.5f}});
    break;
-
+  case Icon::Info:
+   capsule(g,pen,3,3,18,18);
+   g.FillEllipse(&fill,10.6f,6.2f,2.8f,2.8f);
+   stroke(g,pen,{{10,11},{12,11},{12,17},{15,17}});
+   g.DrawLine(&pen,10,17,12,17);
+   break;
+  case Icon::ChevronDown:
+   pen.SetWidth(3.2f);
+   stroke(g,pen,{{5,9},{12,16},{19,9}});
+   break;
+  case Icon::ChevronRight:
+   pen.SetWidth(3.2f);
+   stroke(g,pen,{{9,5},{16,12},{9,19}});
+   break;
+  case Icon::Check:
+   pen.SetWidth(3.2f);
+   stroke(g,pen,{{4,12},{9,17},{20,6}});
+   break;
  }
  return true;
 }
+bool drawCategory(HDC dc,const RECT& bounds,UINT dpi,CategoryIcon icon,bool enabled){
+ if(icon==CategoryIcon::None)return false;
+ static GdiPlusSession session;
+ if(!session.token)return false;
+ const float size=std::min<float>(MulDiv(16,dpi?dpi:96,96),
+  std::min(bounds.right-bounds.left,bounds.bottom-bounds.top));
+ if(size<=0)return false;
+
+ Graphics g(dc);
+ g.SetSmoothingMode(SmoothingModeAntiAlias);
+ g.TranslateTransform((bounds.left+bounds.right-size)/2.0f,(bounds.top+bounds.bottom-size)/2.0f);
+ g.ScaleTransform(size/24.0f,size/24.0f);
+ const Color ink=enabled?Color(255,235,237,240):Color(255,150,157,166);
+ const Color accent=enabled?Color(255,255,159,69):Color(255,201,133,77);
+ Pen pen(ink,2.4f);
+ pen.SetStartCap(LineCapRound);
+ pen.SetEndCap(LineCapRound);
+ pen.SetLineJoin(LineJoinRound);
+ SolidBrush silver(ink),orange(accent);
+ GraphicsPath outline;
+ switch(icon){
+  case CategoryIcon::None:
+   return false;
+  case CategoryIcon::Platform:
+   capsule(g,pen,2.8f,3.8f,18.4f,16.4f);
+   g.DrawLine(&pen,3.3f,8.5f,20.7f,8.5f);
+   g.FillRectangle(&orange,13.2f,13.0f,5.1f,4.2f);
+   break;
+  case CategoryIcon::Game:
+   outline.AddBezier(7.0f,6.0f,9.0f,6.0f,9.4f,7.0f,12.0f,7.0f);
+   outline.AddBezier(12.0f,7.0f,14.6f,7.0f,15.0f,6.0f,17.0f,6.0f);
+   outline.AddBezier(17.0f,6.0f,20.4f,6.0f,22.0f,11.4f,22.0f,16.1f);
+   outline.AddBezier(22.0f,16.1f,22.0f,19.5f,19.5f,20.3f,17.0f,17.8f);
+   outline.AddBezier(17.0f,17.8f,15.1f,15.9f,15.1f,15.9f,12.0f,15.9f);
+   outline.AddBezier(12.0f,15.9f,8.9f,15.9f,8.9f,15.9f,7.0f,17.8f);
+   outline.AddBezier(7.0f,17.8f,4.5f,20.3f,2.0f,19.5f,2.0f,16.1f);
+   outline.AddBezier(2.0f,16.1f,2.0f,11.4f,3.6f,6.0f,7.0f,6.0f);
+   outline.CloseFigure();
+   g.DrawPath(&pen,&outline);
+   pen.SetWidth(1.9f);
+   g.DrawLine(&pen,5.6f,11.6f,9.8f,11.6f);
+   g.DrawLine(&pen,7.7f,9.5f,7.7f,13.7f);
+   g.FillEllipse(&orange,14.0f,11.4f,2.7f,2.7f);
+   g.FillEllipse(&orange,17.3f,9.2f,2.7f,2.7f);
+   break;
+  case CategoryIcon::DesktopTool:
+   for(int row=0;row<2;++row){
+    for(int col=0;col<2;++col){
+     GraphicsPath tile;
+     roundedRectangle(tile,2.8f+col*9.7f,2.8f+row*9.7f,8.7f,8.7f,3.5f);
+     g.FillPath(row==0&&col==1?&orange:&silver,&tile);
+    }
+   }
+   break;
+  case CategoryIcon::VoiceChat:
+   outline.AddArc(2.7f,3.8f,6.0f,6.0f,180,90);
+   outline.AddArc(15.3f,3.8f,6.0f,6.0f,270,90);
+   outline.AddArc(15.3f,11.0f,6.0f,6.0f,0,90);
+   outline.AddLine(18.3f,17.0f,11.0f,17.0f);
+   outline.AddLine(11.0f,17.0f,5.4f,21.0f);
+   outline.AddLine(5.4f,21.0f,5.4f,16.3f);
+   outline.AddBezier(5.4f,16.3f,3.7f,15.8f,2.7f,14.5f,2.7f,12.8f);
+   outline.CloseFigure();
+   g.DrawPath(&pen,&outline);
+   g.FillEllipse(&orange,7.7f,8.8f,3.2f,3.2f);
+   g.FillEllipse(&orange,13.1f,8.8f,3.2f,3.2f);
+   break;
+ }
+ return true;
+}
+
 bool drawLaunch(HDC dc,const RECT& rect,UINT dpi,bool header,bool hovered,bool enabled){
  static GdiPlusSession session;if(!session.token)return false;
  Graphics g(dc);g.SetSmoothingMode(SmoothingModeAntiAlias);

@@ -15,6 +15,7 @@ public:
  bool attachRowPart(HWND child,int row,HWND checkbox);
  void setRows(std::vector<Row> rows);
  void handleParentMouse(UINT message,LPARAM coordinates);
+ void refreshRow(int row){invalidateRow(row);}
  bool rowHovered(int row) const;
  bool actionHovered(HWND child) const;
 private:
