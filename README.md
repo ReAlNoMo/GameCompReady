@@ -24,6 +24,16 @@ If you work and play on the same PC, keep the match setup out of your workday. L
 
 Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
+## 🖼️ Interface and launch log
+
+**GameCompReady before a session.** The FACEIT profile groups the game, voice chat, Windows tools and optional display mode.
+
+<img src="Assets/Screenshots/gamecompready-interface.png" width="560" alt="GameCompReady main window showing the FACEIT profile with selected applications and game resolution">
+
+**A completed FACEIT launch.** The launch log shows that Anti-Cheat was ready, the display mode was prepared and CS2 started. It also shows which apps were already running.
+
+<img src="Assets/Screenshots/gamecompready-faceit-launch-log.png" width="560" alt="GameCompReady launch log showing FACEIT Anti-Cheat ready, the display mode prepared and CS2 started with zero notices">
+
 ## 🎮 What you can put in a profile
 
 - **🎯 Games and platforms.** Choose from Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X and CrossFire. See the [supported editions and display options](Native/Full/Guide.md#games-and-display).

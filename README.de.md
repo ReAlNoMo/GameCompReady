@@ -24,6 +24,16 @@ Wenn du am selben PC arbeitest und spielst, brauchst du die Programme für deine
 
 Die Codesignierung ist in Arbeit. Wenn dein ZIP vom offiziellen Projekt stammt und SmartScreen lediglich vor einer unbekannten App warnt, klicke auf **Weitere Informationen → Trotzdem ausführen**, sofern Windows die Option anbietet. Brich ab, wenn Windows Schadsoftware meldet oder dein Gerät den Start blockiert. [Microsoft-Anleitung zu SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
+## 🖼️ Oberfläche und Startprotokoll
+
+**GameCompReady vor einer Spielsitzung.** Das FACEIT-Profil bündelt Spiel, Sprachchat, Windows-Werkzeuge und die optionale Spielauflösung.
+
+<img src="Assets/Screenshots/gamecompready-interface.png" width="560" alt="GameCompReady-Hauptfenster mit ausgewähltem FACEIT-Profil, Programmen und Spielauflösung">
+
+**Ein erfolgreicher Start mit FACEIT.** Das Startprotokoll zeigt, dass Anti-Cheat bereit war, die Anzeige vorbereitet wurde und CS2 gestartet ist. Es zeigt auch, welche Programme bereits liefen.
+
+<img src="Assets/Screenshots/gamecompready-faceit-launch-log.png" width="560" alt="GameCompReady-Startprotokoll mit bereitem FACEIT Anti-Cheat, vorbereitetem Anzeigemodus und CS2-Start ohne Hinweise">
+
 ## 🎮 Was in dein Profil passt
 
 - **🎯 Spiele und Plattformen.** Wähle aus Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X und CrossFire. Die Anleitung nennt die [unterstützten Editionen und Anzeigeoptionen](Native/Full/Anleitung.md#spiele-und-anzeige).
