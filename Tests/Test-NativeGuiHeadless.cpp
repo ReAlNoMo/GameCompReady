@@ -39,7 +39,40 @@ int main() {
     assert(render(gui::MissingToggle)!=collapsed);
     view.toggleMissing();
     assert(render(gui::MissingToggle)==collapsed);
-    for(bool english:{false,true}){view.setLanguage(english);HWND button=GetDlgItem(window,gui::Scan);auto normal=render(gui::Scan);SendMessageW(button,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(render(gui::Scan)!=normal);SendMessageW(button,WM_MOUSELEAVE,0,0);assert(render(gui::Scan)==normal);EnableWindow(button,FALSE);auto disabled=render(gui::Scan);SendMessageW(button,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(render(gui::Scan)==disabled);EnableWindow(button,TRUE);}view.setLanguage(false);
+    auto hasOrangeScanArrow=[](const std::vector<unsigned char>& pixels){
+     for(size_t y=12;y<52;++y)for(size_t x=3;x<34;++x){
+      const size_t pixel=(y*64+x)*4;
+      if(pixels[pixel+2]>195 && pixels[pixel+1]>100 && pixels[pixel+1]<185 && pixels[pixel]<100)return true;
+     }
+     return false;
+    };
+    for(bool english:{false,true}){
+     view.setLanguage(english);
+     HWND button=GetDlgItem(window,gui::Scan);
+     const auto normal=render(gui::Scan);
+     assert(hasOrangeScanArrow(normal));
+     SendMessageW(button,WM_MOUSEMOVE,0,MAKELPARAM(4,4));
+     assert(render(gui::Scan)!=normal);
+     SendMessageW(button,WM_MOUSELEAVE,0,0);
+     assert(render(gui::Scan)==normal);
+     EnableWindow(button,FALSE);
+     const auto disabled=render(gui::Scan);
+     assert(!hasOrangeScanArrow(disabled));
+     SendMessageW(button,WM_MOUSEMOVE,0,MAKELPARAM(4,4));
+     assert(render(gui::Scan)==disabled);
+     EnableWindow(button,TRUE);
+    }
+    view.setLanguage(false);
+    const int flagTop=(64-MulDiv(15,GetDpiForWindow(window),96))/2;
+    const auto flags=render(gui::Language);
+    assert(GetPixel(dc,15,flagTop)==RGB(156,163,173));
+    assert(GetPixel(dc,49,flagTop)==RGB(156,163,173));
+    HWND language=GetDlgItem(window,gui::Language);
+    EnableWindow(language,FALSE);
+    assert(render(gui::Language)!=flags);
+    assert(GetPixel(dc,15,flagTop)==RGB(92,99,108));
+    assert(GetPixel(dc,49,flagTop)==RGB(92,99,108));
+    EnableWindow(language,TRUE);
     SelectObject(dc,old);DeleteObject(image);DeleteDC(dc); }
   view.setApps({{L"One",true,true,CategoryIcon::Game},{L"Two",false,false,CategoryIcon::Platform}});
   // Switching selections with the same installed apps retains controls and updates selections.

@@ -37,6 +37,9 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 - Use category symbols at 16 logical pixels. A window represents game platforms and FACEIT, a gamepad represents games, four tiles represent desktop tools and a speech bubble represents voice chat. Use light strokes with an orange accent. Dim both colors for disabled rows.
 - Use the play triangle and four corners for RUN and the application icon. Draw action icons, chevrons and checkmarks as project artwork. Show numbered displays in their detected arrangement and mark the selected starting corner inside a window symbol.
 
+- Place the 18-logical-pixel app scan icon beside the localized label. Use a light window outline and an orange circular arrow. Keep the two colors visible on hover and dim both when scanning is unavailable.
+- Give each flag in the language switch a thin, muted light-gray border so its dark areas stay distinct from the button background.
+
 ## Controls and interaction
 
 - Use dark input and dropdown backgrounds, subtle borders and orange highlights for hover or focus. Keep selection and keyboard focus visually distinct.

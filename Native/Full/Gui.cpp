@@ -112,12 +112,14 @@ void View::layout(int w,int h){
  if(!GetScrollInfo(parent_,SB_VERT,&previous)||previous.nMax!=si.nMax
      ||previous.nPage!=si.nPage||previous.nPos!=si.nPos)SetScrollInfo(parent_,SB_VERT,&si,TRUE);
  auto place=[this,profileOffset](HWND x,int a,int b,int c,int d){int left=MulDiv(a,dpi_,96),top=MulDiv(b+(b>=101?headerOffset_:0)+(b>=176?profileOffset:0)-scrollY_,dpi_,96),width=std::max(1,MulDiv(c,dpi_,96)),height=std::max(1,MulDiv(d,dpi_,96));RECT old{};GetWindowRect(x,&old);MapWindowPoints(nullptr,parent_,reinterpret_cast<POINT*>(&old),2);if(old.left!=left||old.top!=top||old.right-old.left!=width||(x!=profile_&&old.bottom-old.top!=height))SetWindowPos(x,nullptr,left,top,width,height,SWP_NOZORDER|SWP_NOACTIVATE);};
- const int titleWidth=compactHeader?w-margin-(margin+44):w-margin-88-(margin+44)-8;
+ const int scanWidth=compactHeader?std::min(246,std::max(1,w-2*margin-100)):246;
+ const int scanLeft=w-margin-scanWidth-(headerOffset_?0:98);
+ const int titleRight=compactHeader?w-margin:headerOffset_?w-margin-96:scanLeft-8;
+ const int titleWidth=titleRight-(margin+44);
  place(title_,margin+44,27,std::max(1,std::min(300,titleWidth)),36);
  place(version_,margin,70,compactHeader?w-2*margin:headerOffset_?std::max(40,w-292):340,20);
  place(language_,compactHeader?margin:w-margin-88,compactHeader?92:33,88,36);
- const int scanWidth=compactHeader?std::min(220,std::max(1,w-2*margin-100)):220;
- place(scan_,w-margin-scanWidth-(headerOffset_?0:98),compactHeader?92:headerOffset_?74:33,scanWidth,36);
+ place(scan_,scanLeft,compactHeader?92:headerOffset_?74:33,scanWidth,36);
  const int profileNameX=margin+std::max(180,(w-60)*45/100)+gap;
  place(profileLabel_,margin+12,120,52,22);place(profile_,margin+64,114,profileOffset?w-margin-88:profileNameX-margin-76,250);const int profileHeight=MulDiv(26,dpi_,96);if(SendMessageW(profile_,CB_GETITEMHEIGHT,static_cast<WPARAM>(-1),0)!=profileHeight)SendMessageW(profile_,CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),profileHeight);place(name_,profileOffset?margin+12:profileNameX,114+profileOffset,profileOffset?w-210:std::max(80,w-profileNameX-margin-154),32);place(create_,w-margin-150,114+profileOffset,42,32);place(save_,w-margin-100,114+profileOffset,42,32);place(del_,w-margin-50,114+profileOffset,42,32);
  place(appsTitle_,margin+16,190,left-32,22);place(appsCount_,margin+16,212,left-32,20);int y=240;std::vector<hover::Row> rows(apps_.size()+1);rowPositions_.assign(apps_.size(),-1);
@@ -497,7 +499,15 @@ bool View::drawButton(const DRAWITEMSTRUCT& item)const{
   int ux=W+gap*scale;RECT uk{ux,0,ux+W,H};HBRUSH blue=CreateSolidBrush(enabled?RGB(33,59,121):RGB(65,65,65));FillRect(mem,&uk,blue);DeleteObject(blue);
   int saved=SaveDC(mem);IntersectClipRect(mem,ux,0,ux+W,H);HPEN white=CreatePen(PS_SOLID,std::max(1,3*H/15),enabled?RGB(255,255,255):RGB(125,125,125)),red=CreatePen(PS_SOLID,std::max(1,5*H/60),enabled?RGB(207,37,60):RGB(90,90,90));HGDIOBJ old=SelectObject(mem,white);
   auto diagonals=[&](){MoveToEx(mem,ux,0,nullptr);LineTo(mem,ux+W,H);MoveToEx(mem,ux+W,0,nullptr);LineTo(mem,ux,H);};auto cross=[&](){MoveToEx(mem,ux+W/2,0,nullptr);LineTo(mem,ux+W/2,H);MoveToEx(mem,ux,H/2,nullptr);LineTo(mem,ux+W,H/2);};diagonals();SelectObject(mem,red);diagonals();HPEN crossWhite=CreatePen(PS_SOLID,std::max(1,H/3),enabled?RGB(255,255,255):RGB(125,125,125)),crossRed=CreatePen(PS_SOLID,std::max(1,H/5),enabled?RGB(207,37,60):RGB(90,90,90));SelectObject(mem,crossWhite);cross();SelectObject(mem,crossRed);cross();SelectObject(mem,old);DeleteObject(white);DeleteObject(red);DeleteObject(crossWhite);DeleteObject(crossRed);RestoreDC(mem,saved);
-  SetStretchBltMode(item.hDC,HALFTONE);SetBrushOrgEx(item.hDC,0,0,nullptr);StretchBlt(item.hDC,x,y,2*w+gap,h,mem,0,0,2*W+gap*scale,H,SRCCOPY);SelectObject(mem,oldBitmap);DeleteObject(bitmap);DeleteDC(mem);if(item.itemState&ODS_FOCUS){InflateRect(&r,-3,-3);DrawFocusRect(item.hDC,&r);}return true;
+  SetStretchBltMode(item.hDC,HALFTONE);SetBrushOrgEx(item.hDC,0,0,nullptr);StretchBlt(item.hDC,x,y,2*w+gap,h,mem,0,0,2*W+gap*scale,H,SRCCOPY);
+  SelectObject(mem,oldBitmap);DeleteObject(bitmap);DeleteDC(mem);
+  HBRUSH flagBorder=CreateSolidBrush(enabled?RGB(156,163,173):RGB(92,99,108));
+  const RECT germanFlag{x,y,x+w,y+h};
+  const RECT englishFlag{x+w+gap,y,x+2*w+gap,y+h};
+  FrameRect(item.hDC,&germanFlag,flagBorder);
+  FrameRect(item.hDC,&englishFlag,flagBorder);
+  DeleteObject(flagBorder);
+  if(item.itemState&ODS_FOCUS){InflateRect(&r,-3,-3);DrawFocusRect(item.hDC,&r);}return true;
  } if(run && uiicons::drawLaunch(item.hDC,r,dpi_,false,hot,enabled)){if(item.itemState & ODS_FOCUS){RECT focus=r;InflateRect(&focus,-3,-3);DrawFocusRect(item.hDC,&focus);}return true;} if(run){int cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;int half=MulDiv(18,dpi_,96),corner=MulDiv(8,dpi_,96),thickness=std::max(1,MulDiv(3,dpi_,96));COLORREF marks=!enabled?RGB(105,110,117):hot?RGB(255,159,69):RGB(242,243,245),arrow=!enabled?RGB(105,110,117):hot?RGB(255,197,125):RGB(255,157,60);HPEN white=CreatePen(PS_SOLID,thickness,marks);HGDIOBJ old=SelectObject(item.hDC,white);for(int sx:{-1,1})for(int sy:{-1,1}){int x=cx+sx*half,y=cy+sy*half;MoveToEx(item.hDC,x-sx*corner,y,nullptr);LineTo(item.hDC,x,y);LineTo(item.hDC,x,y-sy*corner);}SelectObject(item.hDC,old);DeleteObject(white);POINT triangle[]={{cx-MulDiv(7,dpi_,96),cy-MulDiv(10,dpi_,96)},{cx-MulDiv(7,dpi_,96),cy+MulDiv(10,dpi_,96)},{cx+MulDiv(11,dpi_,96),cy}};HBRUSH orange=CreateSolidBrush(arrow);HPEN orangePen=CreatePen(PS_SOLID,1,arrow);HGDIOBJ oldBrush=SelectObject(item.hDC,orange),oldPen=SelectObject(item.hDC,orangePen);Polygon(item.hDC,triangle,3);SelectObject(item.hDC,oldBrush);SelectObject(item.hDC,oldPen);DeleteObject(orange);DeleteObject(orangePen);if(item.itemState & ODS_FOCUS){RECT focus=r;InflateRect(&focus,-3,-3);DrawFocusRect(item.hDC,&focus);}return true;}
  using uiicons::Icon;
  const COLORREF ink=!enabled?RGB(105,110,117):item.CtlID==ProfileDelete
@@ -523,6 +533,22 @@ bool View::drawButton(const DRAWITEMSTRUCT& item)const{
  if(showLabel){
   wchar_t text[256]{};
   GetWindowTextW(item.hwndItem,text,256);
+  if(item.CtlID==Scan){
+   const int icon=MulDiv(18,dpi_,96),gap=MulDiv(8,dpi_,96),padding=MulDiv(8,dpi_,96);
+   RECT measured{};
+   DrawTextW(item.hDC,text,-1,&measured,DT_CALCRECT|DT_SINGLELINE|DT_NOPREFIX);
+   const int textWidth=std::min<int>(measured.right,r.right-r.left-2*padding-icon-gap);
+   if(textWidth>0){
+    glyph.left=r.left+(r.right-r.left-icon-gap-textWidth)/2;
+    glyph.right=glyph.left+icon;
+    const COLORREF windowInk=enabled?RGB(235,237,240):ink;
+    const COLORREF arrowInk=!enabled?ink:hot?RGB(255,197,125):RGB(255,159,69);
+    if(uiicons::draw(item.hDC,glyph,dpi_,Icon::Scan,windowInk,18,arrowInk)){
+     label.left=glyph.right+gap;
+     label.right=label.left+textWidth;
+    }
+   }
+  }
   SetBkMode(item.hDC,TRANSPARENT);
   SetTextColor(item.hDC,ink);
   DrawTextW(item.hDC,text,-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);

@@ -31,7 +31,7 @@ void capsule(Graphics& graphics,Pen& pen,float left,float top,float width,float 
  graphics.DrawPath(&pen,&path);
 }
 }
-bool draw(HDC dc,const RECT& bounds,UINT dpi,Icon icon,COLORREF color,int logicalSize){
+bool draw(HDC dc,const RECT& bounds,UINT dpi,Icon icon,COLORREF color,int logicalSize,COLORREF accent){
  static GdiPlusSession session;
  if(!session.token)return false;
  const float size=std::min<float>(MulDiv(logicalSize,dpi?dpi:96,96),
@@ -90,6 +90,17 @@ bool draw(HDC dc,const RECT& bounds,UINT dpi,Icon icon,COLORREF color,int logica
    g.DrawArc(&pen,8.0f,6.0f,8.0f,7.0f,190.0f,255.0f);
    stroke(g,pen,{{7.5f,7},{8,10},{11,9.5f}});
    break;
+  case Icon::Scan:{
+   GraphicsPath window;
+   roundedRectangle(window,7.0f,8.5f,10.0f,7.5f,2.0f);
+   pen.SetWidth(1.6f);
+   g.DrawPath(&pen,&window);
+   g.DrawLine(&pen,7.5f,11.0f,16.5f,11.0f);
+   if(accent!=CLR_INVALID)pen.SetColor(Color(255,GetRValue(accent),GetGValue(accent),GetBValue(accent)));
+   pen.SetWidth(1.8f);
+   g.DrawArc(&pen,2.6f,2.6f,18.8f,18.8f,38.0f,288.0f);
+   stroke(g,pen,{{17.0f,6.5f},{20.8f,8.4f},{20.5f,4.1f}});
+   break;}
   case Icon::Info:
    capsule(g,pen,3,3,18,18);
    g.FillEllipse(&fill,10.6f,6.2f,2.8f,2.8f);
