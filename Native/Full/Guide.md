@@ -1,0 +1,67 @@
+# GameCompReady user guide
+
+[Deutsch](Anleitung.md)
+
+GameCompReady is built for competitive gaming, with FACEIT and Counter-Strike 2 at the center. A profile starts the game, voice chat and Windows tools you use for that session.
+
+## Start a session
+
+The launcher starts selected applications and optionally one supported game per profile. The native `GameCompReady.exe` does not require PowerShell scripts at runtime. It is intended for 64-bit Windows, primarily Windows 11. Install games, their platforms and optional apps separately.
+
+**First launch on Windows.** Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
+
+1. Start `GameCompReady.exe`. Installed applications are detected on first launch. Select **Detect installed apps** to repeat the search later.
+2. Select a profile and check the applications to start. Selecting a game also selects its platform, such as Steam for CS2. The profile icons create, save and delete profiles. Use the save icon to keep your selection without pressing RUN. **Not installed** lists applications that the scan did not find.
+3. Use the **DE/EN** button to switch languages. Hover over an icon to see what it means. In **Settings**, choose the launcher monitor, starting position, Windows startup and whether to minimize to the taskbar or system tray. If the chosen monitor is unavailable, the main display is used as a fallback.
+4. **RUN** starts the selected FACEIT apps first, followed by desktop tools, voice apps and required game platforms. It recognizes applications already running. It then verifies the selected Anti-Cheat, applies the requested display mode if needed, and launches the game. When a game and FACEIT Anti-Cheat are selected, the launcher waits up to 30 seconds for the Anti-Cheat process, then checks for the accessible “LOGOUT” and “Connected” indicators. “LOGIN WITH FACEIT” keeps the launch paused. Open the Anti-Cheat window and sign in if necessary. Launch resumes when GameCompReady confirms the connection. Close the launcher window to cancel the wait. The launcher waits up to 180 seconds for the CS2 game window. The launch log shows status and errors.
+
+## After the game starts
+
+In **Settings**, enable **Exit after successful launch** to close the launcher once the selected programs have started successfully. It remains open if the launch fails. The tray preference is stored separately. After confirming a game launch, GameCompReady attempts to set the game's Windows process priority to **High** for the newly started process. GameCompReady checks the same process again 45 and 75 seconds after launch confirmation and reapplies **High** if Windows reports a lower priority and allows the change. The launch log records the checks and reports failures. For CS2, the launcher also checks the priority each time you return to the game window while the launcher is running. Windows Game Mode can change the priority when you switch away from the game. With automatic exit enabled, the launcher stays minimized until CS2 closes, or until the two follow-up checks finish for other games.
+
+## Apply and restore the display mode
+
+To apply a supported resolution, check the box on that game's row under **Game resolutions**. Before launching the game, GameCompReady attempts to set the Windows main display to the detected resolution and a supported refresh rate. When the game and desktop use the same resolution, Windows can switch between them without an additional resolution change. The previous display mode and desktop icon positions are saved. When all displays already match the original topology, the launcher can archive the old backup and preserve current icon positions for the next launch. The launcher attempts to return displaced windows to secondary displays. Minimized and maximized windows are excluded. Use **Restore display** to restore the saved display. The desktop shortcut button creates **GCR** to open the launcher and **GCR Display Reset** to restore the display. If a name is taken, the launcher uses an available name. It attempts to place the links on the main display and reports when Explorer cannot confirm the position.
+
+An ambiguous game configuration, unsupported mode, automatically arranged desktop icons or a changed monitor configuration may prevent the display change or restore. If the desktop items differ from the backup, GameCompReady refreshes the Explorer view once and compares the items again during the same reset. Icon positions are restored only if the full set matches. Read the status message and keep existing backup files if an error occurs. Use the previous PowerShell launcher to restore older PowerShell display snapshots.
+
+## Diagnostics and bug reports
+
+Use **Settings → Diagnostics → Export diagnostics** to save a local JSON report. It can include Windows and driver versions, hardware, display topology, Windows security feature status, selected apps and error codes. See `events` and, when available, `persistentEvents` for launch and error records.
+
+Use **Settings → Diagnostics → Report a bug** to open the displayed URL in your default browser. Sign in with a GitHub account that has access to the repository and include only reviewed, relevant lines from **Launch log** or the JSON report. Remove personal information from the excerpt. Keep the complete JSON file on your PC.
+
+## Profiles and local files
+
+Profiles and native settings are stored in `%LOCALAPPDATA%\CS2-Initializer\NativeGuiSettings.json`. If native settings do not exist, the existing PowerShell `GuiSettings.json` is read as a starting point and is not overwritten. Display backups and local events are also kept in this per-user directory. The EXE can run from any extracted folder. Update your desktop and startup shortcuts if you move it. GameCompReady and the old CS2 Launcher share local state and cannot run together. If the old launcher still starts with Windows, remove its startup shortcut before enabling the GameCompReady one.
+
+## Update GameCompReady
+
+Close GameCompReady, then use the complete ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. You can also extract it to a new folder and point your shortcuts there. Profiles and settings stay in your Windows user folder.
+
+**Planned feature:** Automatic installation of verified updates. The launcher can check public releases without signing in to GitHub. Installing an executable update requires a valid code signature and a publisher certificate that matches the one configured in the installed launcher.
+
+## Games and display
+
+| Game | Platform or launch requirement | Game display detection |
+| --- | --- | --- |
+| Counter-Strike 2 | Steam | Resolution from the Steam account's config. Can apply the mode. |
+| PUBG: Battlegrounds | Steam | Resolution. Can apply the mode when fullscreen is confirmed. |
+| Apex Legends | Steam | Resolution. Can apply the mode when fullscreen is confirmed and the borderless option is off. |
+| Call of Duty | Steam | Resolution detection unavailable. |
+| Overwatch 2 | Steam | Resolution if readable. Display only. |
+| VALORANT | Riot Client | Resolution. Can apply the mode with an unambiguous config and confirmed fullscreen mode. |
+| Rainbow Six Siege X | Steam and Ubisoft Connect for the Steam edition. Ubisoft Connect for the standalone edition registered as product **635**. | Resolution when the config is unambiguous. Display only. |
+| CrossFire | Region-dependent. Expects `CF_G4box.exe` beside the detected game executable. | Resolution detection unavailable. |
+
+GameCompReady reuses the last detected path on startup. For the standalone Siege edition, that path must still identify the same file as the current Windows registration for Ubisoft product **635**. If you moved or reinstalled a game, use **Detect installed apps**. Other editions, installation layouts and full game launches on additional systems have only partial coverage.
+
+The list shows game resolutions without a refresh rate. **(not supported)** means Windows does not confirm a compatible mode on its current main display and the checkbox is disabled. For switching, GameCompReady uses the saved refresh rate if Windows accepts it, or a tested alternative.
+
+## Windows tools
+
+Under **Info → Tools**, you can read about Dual Monitor Tools and ISLC. In DMT, you can configure a hotkey to lock your pointer to the main display when you open the CS2 menu with Esc. This keeps the pointer on that display and prevents accidental switches out of the game caused by clicks on another display. ISLC monitors the Windows standby memory cache and can clear it at configured thresholds or on demand. This may help with memory-related stutter. A custom timer resolution is optional in ISLC. [DMT cursor documentation](https://dualmonitortool.sourceforge.net/dmt_cursor.html) · [ISLC features](https://www.wagnardsoft.com/forums/viewtopic.php?t=1256)
+
+## Game icons
+
+The application list uses built-in category symbols. The window stands for game platforms and FACEIT, the gamepad for games, the tiles for desktop tools and the speech bubble for voice chat. The gamepad also appears in the game resolution list. The symbols are built into the launcher.

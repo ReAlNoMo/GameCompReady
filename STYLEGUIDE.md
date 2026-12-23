@@ -1,79 +1,69 @@
 # GameCompReady UI Style Guide
 
-Dieser Leitfaden gilt für neue und überarbeitete Oberflächen im gesamten Projekt. Das native Hauptfenster ist die visuelle Referenz. Änderungen an gemeinsamen Gestaltungsregeln hier dokumentieren und alle betroffenen Ansichten konsistent anpassen.
+Use the native main window as the visual reference for interface changes. Update this guide and apply shared changes consistently across the affected views.
 
-## Farben
+## Colors
 
-| Verwendung | Farbe |
+| Use | Color |
 |---|---|
-| Fensterhintergrund | `#111316` (RGB 17, 19, 22) |
-| Karten und Bereiche | `#1E2126` (30, 33, 38) |
-| Hervorgehobene Auflösungskarte | `#232220` (35, 34, 32) |
-| Eingabefelder | `#111316` (17, 19, 22) |
-| Schaltflächen | `#272C34` (39, 44, 52) |
-| Standardrahmen / Kartenrahmen | `#353A42` / `#414852` |
-| Primärakzent, Überschriften, Hover | `#FF9F45` (255, 159, 69) |
-| Abschnittsüberschriften | `#FFBE7D` (255, 190, 125) |
-| Ausgewählter Rahmen | `#BB6722` (187, 103, 34) |
-| Primärtext | `#EBEDF0` (235, 237, 240) |
-| Sekundärtext | `#A5AFB9` (165, 175, 185) |
-| Löschen / Fehler | `#F06464` (240, 100, 100) |
+| Window background | `#111316` |
+| Cards and panels | `#1E2126` |
+| Highlighted resolution card | `#232220` |
+| Input fields | `#111316` |
+| Buttons | `#272C34` |
+| Standard and card borders | `#353A42` / `#414852` |
+| Primary accent, headings and hover | `#FF9F45` |
+| Section headings | `#FFBE7D` |
+| Selected border | `#BB6722` |
+| Primary text | `#EBEDF0` |
+| Secondary text | `#A5AFB9` |
+| Delete actions and errors | `#F06464` |
 
-Status zusätzlich mit Text oder Symbol kennzeichnen. Ausreichenden Kontrast für normalen, ausgewählten und deaktivierten Zustand prüfen.
+Use text or a symbol alongside color to convey state. Check contrast in normal, selected and disabled states.
 
-## Typografie und Aufbau
+## Typography and layout
 
-- Segoe UI; Basis 14, Abschnitte 14 Semibold, Hauptüberschriften 16 Bold, Werte 21 Bold, Produkttitel 28 Bold. Angaben sind logische Pixel bei 96 DPI.
-- Hauptüberschriften orange und deutlich; Gruppenüberschriften heller orange. Hilfetexte zurückhaltend, aber lesbar.
-- Verwandte Inhalte in dunklen Karten mit feinem Rahmen und abgerundeten Ecken gruppieren; konsistente Abstände und Ausrichtung wie im Hauptfenster verwenden.
-- Deutsch und Englisch vollständig pflegen; Bezeichnungen, Fehlermeldungen, Tooltips und Dialoge bei Sprachwechsel aktualisieren. Texte dürfen nicht abgeschnitten werden.
+- Use Segoe UI. At 96 DPI, use 14 logical pixels for body text, 14 semibold for section headings, 16 bold for main headings, 21 bold for values and 28 bold for the product title.
+- Use orange for prominent headings and a lighter orange for group headings. Keep supporting text readable.
+- Group related content in dark cards with thin borders and rounded corners. Match the spacing and alignment of the main window.
+- Maintain English and German labels, messages, tooltips and dialogs. Update text on language changes and check for clipping.
 
-## Formen, Schaltflächen und Symbole
+## Buttons and symbols
 
-- Karten, Dialogkarten, Eingaben, Dropdowns, Programmzeilen und Schaltflächen haben einheitlich abgerundete Ecken. Die GDI-Referenz verwendet `RoundRect` mit 6–8 logischen Pixeln Ellipsendurchmesser; die Größe wird mit der Monitor-DPI skaliert. Kleine Elemente erhalten eine entsprechend kleinere Rundung. Keine unvermittelten eckigen Sonderformen.
-- Standardbuttons: Grund `#272C34`, Rahmen `#414852`, helle Beschriftung. Hover: orangener Rahmen und gegebenenfalls oranges Icon; gedrückt: `#3C424B`. Fokus bleibt zusätzlich sichtbar. Deaktivierte Elemente kontrastreich abschwächen.
-- Primäre Aktionen erhalten den orangefarbenen Akzent; destruktive Aktionen nutzen den roten Akzent. Gleiche Aktionen behalten dasselbe Symbol und dieselbe Bedeutung in allen Fenstern.
-- Neue Aktionssymbole als skalierbare Projektgrafik gestalten. Strichstärke, Rundungen, optische Zentrierung und Größe an den übrigen Aktionen ausrichten. Bei 96 DPI und höherer Skalierung müssen die Symbole im Normal-, Hover-, Fokus- und deaktivierten Zustand erkennbar bleiben.
-- Programme mit eigenen Kategoriesymbolen in 16 logischen Pixeln darstellen. Spielfenster für Spielplattformen und FACEIT, Gamepad für Spiele, vier Kacheln für Desktop-Werkzeuge und Sprechblase für Sprachchat. Helle Konturen und ein orangefarbener Akzent verbinden die Varianten. Bei deaktivierten Zeilen beide Farben abtönen.
-- Abhängigkeiten und Status als lesbarer Text; lange App-Namen dürfen innerhalb ihrer Zeile umbrechen. Sprachauswahl, Tooltips und zugängliche Namen werden lokalisiert.
+- Use consistent rounded corners for cards, inputs, dropdowns, application rows and buttons. The GDI reference uses `RoundRect` with an ellipse diameter of 6–8 logical pixels, scaled for the monitor DPI. Scale down the rounding for smaller controls.
+- Standard buttons use `#272C34` with a `#414852` border and light text. On hover, use an orange border and, where appropriate, an orange icon. The pressed fill is `#3C424B`. Keep keyboard focus visible and retain readable contrast when disabled.
+- Use orange for primary actions and red for destructive ones. Give the same action the same symbol across views.
+- Draw action symbols as scalable project artwork. Match stroke weight, rounding, size and optical centering. Check normal, hover, focus and disabled states at 96 DPI and above.
+- Use category symbols at 16 logical pixels. A window represents game platforms and FACEIT, a gamepad represents games, four tiles represent desktop tools and a speech bubble represents voice chat. Use light strokes with an orange accent. Dim both colors for disabled rows.
+- Use the play triangle and four corners for RUN and the application icon. Draw action icons, chevrons and checkmarks as project artwork. Show numbered displays in their detected arrangement and mark the selected starting corner inside a window symbol.
 
-## Bedienelemente und Interaktion
+## Controls and interaction
 
-- Dunkle Eingabefelder und Dropdowns, dezente Rahmen; bei Hover oder Fokus orange hervorheben. Auswahl und Tastaturfokus klar erkennbar halten.
-- Kontrollkästchen im Projektdesign: dunkler Grund, orange markierter Haken. Deaktivierte Elemente erkennbar abschwächen.
-- Icon-Schaltflächen erhalten verständliche lokalisierte Tooltips, sichtbaren Hover- und Tastaturfokus sowie ausreichende Klickflächen. Löschen erhält die rote Akzentfarbe; primäre Aktionen nutzen Orange.
-- Launcher-Aktionen, Pfeile und Haken als eigene Vektorsymbole zeichnen. Das Markenzeichen aus Play-Dreieck und vier Eckmarken dient für RUN und als Launcher-Icon. Die Monitorauswahl zeigt nummerierte Bildschirme in der erkannten Anordnung. Eine Markierung innerhalb eines kleinen Fensters zeigt die jeweilige Startecke. Auswahl und Fokus bleiben auch bei 96 DPI klar erkennbar.
-- Flackern vermeiden: nur betroffene Bereiche ohne unnötiges Hintergrundlöschen neu zeichnen; Bedienelemente beim bloßen Zustandswechsel wiederverwenden. Vorhandene Animationen und Profile nicht beeinträchtigen.
-- Bei Sprach- und Profilwechseln unveränderte Bedienelemente und Geometrie beibehalten. Den Hintergrund des Hauptfensters zusammen mit Rahmen und Karten zeichnen. Beim Scrollen eines Dialogs Positionsänderungen gemeinsam übernehmen, bevor der sichtbare Bereich neu gezeichnet wird.
-- Nutzerführung und Fehlermeldungen konkret formulieren; destruktive Aktionen eindeutig kennzeichnen.
+- Use dark input and dropdown backgrounds, subtle borders and orange highlights for hover or focus. Keep selection and keyboard focus visually distinct.
+- Use dark checkboxes with an orange checkmark. Visibly dim unavailable controls.
+- Give icon buttons localized tooltips, visible hover and keyboard focus, and comfortable click targets. Use readable text for dependencies and status. Localize accessible names and tooltips.
+- Redraw only the affected area without unnecessary background erasure. Reuse controls and preserve their geometry when changing language or profile. Paint the main background together with its cards and borders. When scrolling a dialog, apply position changes together before repainting.
+- Write specific instructions and error messages. Clearly label destructive actions and preserve existing animations and profiles.
 
-## Listen und Auflösungen
+## Lists and game resolutions
 
-- Einträge innerhalb jeder fachlichen Gruppe alphabetisch sortieren; Gruppentitel einheitlich orange und semibold darstellen. Programmnamen nutzen auch bei nicht installierten Programmen die normale Schrift, nicht Fettschrift. Ein deaktiviertes Kontrollkästchen darf den Namen nicht unleserlich machen.
-- Programmzeilen zeigen Kontrollkästchen, Kategoriesymbol und Namen mit gleichmäßigen Abständen. Lange Namen dürfen umbrechen; die gemessene Zeilenhöhe muss Text und Rahmen vollständig aufnehmen. Zeilenrahmen weder überlappen noch an Nachbarzeilen oder Kartenrändern abschneiden; Hover, Auswahl und Fokus separat sichtbar halten.
-- Spielauflösungen verwenden ebenfalls das Gamepad-Symbol und stehen pro erkanntem Spiel im Format `Spiel | Breite × Höhe`. Die Bildwiederholrate bleibt in der Game-Liste ausgeblendet. Lehnt Windows den Modus auf dem Hauptmonitor ab, folgt dem Spielnamen `(nicht unterstützt)` beziehungsweise `(not supported)` und das Kästchen ist gesperrt. Fehlende Auflösungen und nicht prüfbare Modi eindeutig kennzeichnen.
-- Nicht installierte oder nicht gefundene Programme in einer auf- und zuklappbaren eigenen Rubrik zeigen. Der Hinweis muss erläutern, dass eine Suche Installationen übersehen kann. Listeninhalte nicht allein über Farbe unterscheiden.
-- Bei schmalem Hauptfenster stehen Programmübersicht, Auflösungen und Startprotokoll untereinander. Auflösungszeilen dürfen bei Platzmangel umbrechen.
+- Sort entries alphabetically within each group. Use orange semibold group headings and regular-weight app names, including for unavailable apps. A disabled checkbox must leave the app name readable.
+- Space the checkbox, category icon and app name consistently. Wrap long names as needed and measure row heights so text and borders fit. Avoid overlapping or clipping adjacent rows. Keep hover, selection and focus distinct.
+- Display game resolutions with a gamepad icon and the format `Game | Width × Height`. Hide the refresh rate in this list. When Windows rejects the mode on the main display, append `(not supported)` or `(nicht unterstützt)` and disable its checkbox. Clearly label missing resolutions and modes that cannot be checked.
+- Put missing apps in their own collapsible section and explain that detection can miss installed apps. When the section expands or collapses, move and redraw only the affected controls.
+- In narrow windows, stack applications, resolutions and the launch log. Allow resolution rows to wrap.
 
-## Dropdowns und Dialoge
+## Dropdowns and dialogs
 
-- Dropdownfelder in Hauptfenster und Einstellungen verwenden dieselbe dunkle Gestaltung, Rahmenrundung und denselben klar erkennbaren Pfeil rechts. Höhe, Innenabstand, Hover und Fokus folgen demselben Muster; Listeneinträge bleiben in beiden Sprachen und bei DPI-Skalierung lesbar.
-- Einstellungen und Info sind modale Dialoge des Hauptfensters: auf dessen Monitor und möglichst mittig über dem Besitzer öffnen, an die Arbeitsfläche anpassen und bei nicht verfügbarem Monitor auf den Hauptmonitor ausweichen. Das Hauptfenster darf erst nach Schließen des Dialogs wieder bedienbar sein. Titel- und Taskleistenicon verwenden das Launcher-Icon.
-- Ist die Arbeitsfläche kleiner als der skalierte Dialoginhalt, bleiben Schrift und Bedienelemente in der eingestellten Skalierung. Der Inhalt ist per Scrollleiste erreichbar. Bei Tastaturfokus scrollt das fokussierte Element in den sichtbaren Bereich.
-- Info-Inhalte in klar benannte Gruppen wie Spiele, Apps und Werkzeuge unterteilen; innerhalb der Gruppen alphabetisch sortieren. Auch Dialogüberschriften, Abstände und Schaltflächen folgen denselben Schrift- und Farbregeln wie das Hauptfenster.
-- Info in der Reihenfolge Spiele und Apps, Hinweis zur Erkennung, Spielauflösung, Werkzeuge und Empfehlungen aufbauen. Dual Monitor Tools und Intelligent Standby List Cleaner erhalten jeweils eine eigene Überschrift und einen eigenen Textblock. Diagnose zeigt den Zweck des lokalen Berichts und die Zieladresse von „Fehler melden“. Die Adresse bleibt in kleinen Dialogen lesbar und kopierbar.
-- Kurze Werkzeugbeschreibungen nennen die Funktion, einen konkreten Einsatzfall und gegebenenfalls die erforderliche Einstellung im jeweiligen Werkzeug.
+- Main window and Settings dropdowns share the same dark style, corner rounding, right-aligned chevron, height, padding, hover and focus treatment. Check readability in both languages and at different DPI settings.
+- Settings and Info are modal. Center them over the main window on its display, fit them to the work area, and fall back to the main display if the original display is unavailable. Use the launcher icon in the title bar and taskbar.
+- Keep the selected scale on small work areas. Use a scrollbar to make all content reachable and scroll the focused control into view when navigating by keyboard.
+- In Info, show games and apps, the detection note, game resolution, tools and recommendations, in that order. Sort entries within each group. Give Dual Monitor Tools and Intelligent Standby List Cleaner separate headings and descriptions. Name the tool's purpose, a concrete use and any setup it requires.
+- In Diagnostics, explain the local export and show the URL opened by **Report a bug**. Keep the address readable and copyable on small displays.
 
-## Sichtprüfung vor Abschluss
+## Verification
 
-- Hauptfenster, Einstellungen, Info und weitere geänderte Dialoge bei Deutsch und Englisch prüfen: Überschriftengewichte, Dropdownpfeile, Icons, Rahmen, Abstände, Hover und Fokus vergleichen.
-- Installierte und nicht installierte Einträge, lange Namen, volle Listen, fehlende Auflösung und gesperrte Modi prüfen. Bei mehreren DPI-Werten und kleinen Arbeitsflächen sicherstellen, dass nichts überlappt oder abgeschnitten wird und alles erreichbar bleibt.
-- Dialogposition und Modalität auf einem Nebenmonitor prüfen; Monitorverlust und Fallback getrennt prüfen. Automatisierte Ergebnisse und tatsächlich beobachtete Oberflächenprüfungen gesondert berichten.
-
-## Technische Qualität
-
-- Pro Monitor DPI beachten, Geometrie und Schrift über 96-DPI-Basiswerte skalieren. Bei kleinen Arbeitsflächen Inhalte erreichbar halten; Monitor-Fallback berücksichtigen.
-- Tastaturbedienung, Screenreader-Namen, Tab-Reihenfolge und sichtbaren Fokus erhalten. Tooltips ergänzen, ersetzen aber keine zugänglichen Namen.
-- Bei UI-Änderungen beide Sprachen, Hover, Fokus, deaktivierte Zustände, verschiedene DPI und kleine Fenster überprüfen. Automatisierte Tests und tatsächlich sichtbare Prüfung getrennt berichten.
-
-- Beim Auf- und Zuklappen von Listen nur geänderte Bedienelemente neu positionieren und den Hintergrund nicht unnötig löschen; unveränderte Bereiche bleiben sichtbar.
+- Check the main window, Settings, Info and changed dialogs in both languages. Compare headings, chevrons, icons, borders, spacing, hover and focus.
+- Check empty and full lists, long names, missing resolutions, unsupported modes and disabled controls at several DPI settings and window sizes. Scale geometry and typography from the 96-DPI reference per monitor.
+- Check modal behavior and dialog positioning on a secondary display. Check monitor loss and fallback separately.
+- Preserve keyboard operation, logical tab order, accessible names and visible focus. Use tooltips to supplement accessible names. Report automated checks and direct visual observations separately.

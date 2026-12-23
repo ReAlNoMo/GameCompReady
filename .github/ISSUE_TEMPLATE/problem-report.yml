@@ -2,46 +2,44 @@
 # https://github.com/ReAlNoMo/GameCompReady/issues/new?template=problem-report.yml
 # For new issue notifications: Watch > Custom > Issues, then choose the
 # delivery channels in https://github.com/settings/notifications.
-name: Fehler melden / Report a problem
-description: Probleme beim Start, bei der Erkennung oder beim Anzeigewechsel melden / Report launch, detection or display issues
+name: Report a problem
+description: Report launch, detection or display issues
 title: "[Bug] "
 body:
   - type: markdown
     attributes:
       value: |
-        Personen mit Zugriff auf das Repository können diese Meldung lesen. In einem öffentlichen Repository ist sie für alle sichtbar. Prüfe deinen Text vor dem Absenden und entferne persönliche Daten, Zugangsdaten und private Pfade. Lass vollständige Diagnoseberichte auf deinem PC.
-
         People with repository access can read this report. In a public repository, anyone can read it. Review your text and remove personal information, credentials and private paths before submitting. Keep complete diagnostic reports on your PC.
   - type: input
     id: version
     attributes:
-      label: GameCompReady-Version / GameCompReady version
-      description: Die Version steht im Hauptfenster / Find the version in the main window.
+      label: GameCompReady version
+      description: Find the version in the main window.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Schritte zum Nachstellen / Steps to reproduce
-      description: Nenne bei Bedarf Spiel, Launcher und Edition / Include the game, platform and edition if relevant.
+      label: Steps to reproduce
+      description: Include the game, platform and edition if relevant.
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: Erwartetes und beobachtetes Verhalten / Expected and observed behavior
+      label: Expected and observed behavior
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: Geprüfter Protokollauszug / Reviewed log excerpt
-      description: Kopiere nur die zum Fehler gehörenden, geprüften Zeilen aus dem Startprotokoll oder dem lokalen Diagnosebericht / Paste only relevant, reviewed lines from the launch log or the local diagnostics report.
+      label: Reviewed log excerpt
+      description: Paste only relevant, reviewed lines from the launch log or the local diagnostics report.
       render: text
   - type: checkboxes
     id: review
     attributes:
-      label: Datenschutz / Privacy review
+      label: Privacy review
       options:
-        - label: Ich habe die Angaben und den Protokollauszug geprüft / I reviewed my report and log excerpt.
+        - label: I reviewed my report and log excerpt.
           required: true
