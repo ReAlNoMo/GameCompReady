@@ -46,6 +46,12 @@ Code signing is in progress. For a ZIP from the official project download, if Sm
 - **💬 Voice chat.** Start Discord, Dorion, Vesktop, TeamSpeak 3 or TeamSpeak 6 alongside your game so you can join your team's channel when you're ready.
 - **🛠️ Windows tools.** With a shortcut configured in **Dual Monitor Tools**, you can lock the pointer to your main display so a stray click on a second monitor doesn't take you out of the game. **Intelligent Standby List Cleaner (ISLC)** can clear the Windows standby memory cache and may help if standby memory is contributing to stutter.
 
+## 🎨 Game Custom Colors in the next build
+
+**AMD Software: Adrenalin Edition must be installed.** Under **Display Options → Game Custom Colors**, set the color temperature, brightness, hue, contrast and saturation for an installed game. GameCompReady applies those values to your main display before launch. The Adrenalin window can stay closed. Use **Restore display** to restore the saved desktop colors.
+
+**Planned:** Game Custom Colors for NVIDIA graphics cards.
+
 ## 📥 Recommendation: keep your games up to date
 
 Open the client that updates your game a little before you plan to play. If your client supports background updates, you can leave it open or let it start with Windows. That gives it time to download a patch before your team is ready. Automatic downloads depend on the client's settings.

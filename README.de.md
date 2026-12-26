@@ -46,6 +46,12 @@ Die Codesignierung ist in Arbeit. Wenn dein ZIP vom offiziellen Projekt stammt u
 - **💬 Sprachchat.** Starte Discord, Dorion, Vesktop, TeamSpeak 3 oder TeamSpeak 6 zusammen mit deinem Spiel. So ist der Sprachchat schon offen, wenn du dem Kanal deines Teams beitreten willst.
 - **🛠️ Windows-Werkzeuge.** Mit einer in **Dual Monitor Tools** eingerichteten Tastenkombination kannst du den Mauszeiger auf deinem Hauptmonitor festsetzen. So holt dich ein versehentlicher Klick auf den zweiten Monitor nicht aus dem Spiel. **Intelligent Standby List Cleaner (ISLC)** kann den Windows-Standbycache leeren und bei Rucklern helfen, die mit dem Standbyspeicher zusammenhängen.
 
+## 🎨 Benutzerdefinierte Spielfarben im nächsten Build
+
+**AMD Software: Adrenalin Edition muss installiert sein.** Unter **Anzeigeoptionen → Benutzerdefinierte Spielfarben** kannst du für ein installiertes Spiel die Farbtemperatur, Helligkeit, den Farbton, den Kontrast und die Sättigung einstellen. GameCompReady wendet die Werte vor dem Spielstart auf dem Hauptmonitor an. Das Adrenalin-Fenster kann geschlossen bleiben. Mit **Anzeige zurücksetzen** stellst du die gespeicherten Desktop-Farben wieder her.
+
+**Geplant:** Benutzerdefinierte Spielfarben für NVIDIA-Grafikkarten.
+
 ## 📥 Empfehlung: Spiele vor der Sitzung aktualisieren
 
 Öffne den Spieleclient etwas früher, damit er verfügbare Patches laden kann, bevor dein Team bereit ist. Wenn dein Client Hintergrundupdates unterstützt, lass ihn offen oder starte ihn mit Windows. Ob er Patches automatisch lädt, hängt von seinen Einstellungen ab.
