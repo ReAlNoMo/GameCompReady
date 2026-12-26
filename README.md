@@ -46,6 +46,20 @@ Code signing is in progress. For a ZIP from the official project download, if Sm
 - **💬 Voice chat.** Start Discord, Dorion, Vesktop, TeamSpeak 3 or TeamSpeak 6 alongside your game so you can join your team's channel when you're ready.
 - **🛠️ Windows tools.** With a shortcut configured in **Dual Monitor Tools**, you can lock the pointer to your main display so a stray click on a second monitor doesn't take you out of the game. **Intelligent Standby List Cleaner (ISLC)** can clear the Windows standby memory cache and may help if standby memory is contributing to stutter.
 
+### Live Testing Pending
+
+These games and clients are listed in GameCompReady. Their launch through GameCompReady has yet to be verified on a live installation.
+
+- Apex Legends (Steam required)
+- Call of Duty (Steam required)
+- CrossFire
+- Overwatch 2 (Steam required)
+- PUBG: Battlegrounds (Steam required)
+- Rainbow Six Siege X (Ubisoft Connect required)
+- Riot Client
+- Ubisoft Connect
+- VALORANT (Riot Client required)
+
 ## 🎨 Game Custom Colors in the next build
 
 **AMD Software: Adrenalin Edition must be installed.** Under **Display Options → Game Custom Colors**, set the color temperature, brightness, hue, contrast and saturation for an installed game. GameCompReady applies those values to your main display before launch. The Adrenalin window can stay closed. Use **Restore display** to restore the saved desktop colors.

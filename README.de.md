@@ -46,6 +46,20 @@ Die Codesignierung ist in Arbeit. Wenn dein ZIP vom offiziellen Projekt stammt u
 - **💬 Sprachchat.** Starte Discord, Dorion, Vesktop, TeamSpeak 3 oder TeamSpeak 6 zusammen mit deinem Spiel. So ist der Sprachchat schon offen, wenn du dem Kanal deines Teams beitreten willst.
 - **🛠️ Windows-Werkzeuge.** Mit einer in **Dual Monitor Tools** eingerichteten Tastenkombination kannst du den Mauszeiger auf deinem Hauptmonitor festsetzen. So holt dich ein versehentlicher Klick auf den zweiten Monitor nicht aus dem Spiel. **Intelligent Standby List Cleaner (ISLC)** kann den Windows-Standbycache leeren und bei Rucklern helfen, die mit dem Standbyspeicher zusammenhängen.
 
+### Ausstehende Live-Tests
+
+GameCompReady führt diese Spiele und Clients im Katalog. Ob der Start über GameCompReady klappt, ist für diese Einträge noch nicht an einer realen Installation geprüft.
+
+- Apex Legends (Steam erforderlich)
+- Call of Duty (Steam erforderlich)
+- CrossFire
+- Overwatch 2 (Steam erforderlich)
+- PUBG: Battlegrounds (Steam erforderlich)
+- Rainbow Six Siege X (Ubisoft Connect erforderlich)
+- Riot Client
+- Ubisoft Connect
+- VALORANT (Riot Client erforderlich)
+
 ## 🎨 Benutzerdefinierte Spielfarben im nächsten Build
 
 **AMD Software: Adrenalin Edition muss installiert sein.** Unter **Anzeigeoptionen → Benutzerdefinierte Spielfarben** kannst du für ein installiertes Spiel die Farbtemperatur, Helligkeit, den Farbton, den Kontrast und die Sättigung einstellen. GameCompReady wendet die Werte vor dem Spielstart auf dem Hauptmonitor an. Das Adrenalin-Fenster kann geschlossen bleiben. Mit **Anzeige zurücksetzen** stellst du die gespeicherten Desktop-Farben wieder her.
