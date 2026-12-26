@@ -65,11 +65,11 @@ void CALLBACK inspect(HWND,UINT,UINT_PTR timer,DWORD){
  assert(controlText(dialog,3).find(L"PUBG")!=std::wstring::npos);
  assert(controlText(dialog,4).find(L"Ubisoft Connect")!=std::wstring::npos);
  assert(controlText(dialog,10)==(english?L"Games":L"Spiele"));
- assert(controlText(dialog,20)==(english?L"Supported applications and information":L"Unterstützte Programme und Infos"));
+ assert(controlText(dialog,20)==(english?L"Supported Applications and Information":L"Unterstützte Programme und Infos"));
  const auto resolution=controlText(dialog,2);
  assert(resolution.find(english?L"game and desktop":L"Spiel und Desktop")!=std::wstring::npos);
  assert(resolution.find(english?L"does not have to change":L"nicht umstellen muss")!=std::wstring::npos);
- assert(controlText(dialog,17)==(english?L"Game resolution":L"Spielauflösung"));
+ assert(controlText(dialog,17)==(english?L"Game Resolution":L"Spielauflösung"));
  assert(controlText(dialog,18)==(english?L"Recommendations":L"Empfehlungen"));
  assert(controlText(dialog,13).find(L"Steam")!=std::wstring::npos);
  assert(controlText(dialog,12)==(english?L"Tools":L"Werkzeuge"));

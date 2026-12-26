@@ -24,7 +24,9 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 ## Typography and layout
 
 - Use Segoe UI. At 96 DPI, use 14 logical pixels for body text, 14 semibold for section headings, 16 bold for main headings, 21 bold for values and 28 bold for the product title.
+- Use title case for English headings and standard German capitalization for German headings. Keep product names as written by their publishers.
 - Use orange for prominent headings and a lighter orange for group headings. Keep supporting text readable.
+- In the GameCompReady product title, use the primary orange accent for G, C and R and the primary text color for the remaining letters.
 - Group related content in dark cards with thin borders and rounded corners. Match the spacing and alignment of the main window.
 - Maintain English and German labels, messages, tooltips and dialogs. Update text on language changes and check for clipping.
 
@@ -44,11 +46,16 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 
 - Use dark input and dropdown backgrounds, subtle borders and orange highlights for hover or focus. Keep selection and keyboard focus visually distinct.
 - Use dark checkboxes with an orange checkmark. Visibly dim unavailable controls.
+- When Windows requests a keyboard focus cue, use a short solid line beneath the focused control. Keep the line readable on dark and orange buttons. Selection retains its existing checkmark or highlight.
 - Give icon buttons localized tooltips, visible hover and keyboard focus, and comfortable click targets. Use readable text for dependencies and status. Localize accessible names and tooltips.
+- Show a short localized save reminder under the profile controls and highlight the save icon while a profile has unsaved changes. Reserve this space so the content stays in place.
 - Redraw only the affected area without unnecessary background erasure. Reuse controls and preserve their geometry when changing language or profile. Paint the main background together with its cards and borders. When scrolling a dialog, apply position changes together before repainting.
 - Write specific instructions and error messages. Clearly label destructive actions and preserve existing animations and profiles.
 
 ## Lists and game resolutions
+
+- Group the display cards under Display Options. Show the Windows main display’s graphics adapter below its original resolution.
+- Place Game Custom Colors below the game resolution card. Show the localized AMD Adrenalin installation requirement below the heading. Give each row the same gamepad icon and text alignment as the resolution list. Keep one game editor expanded at a time, synchronize sliders with numeric input, and keep unavailable games visible with disabled checkboxes and localized support labels.
 
 - Sort entries alphabetically within each group. Use orange semibold group headings and regular-weight app names, including for unavailable apps. A disabled checkbox must leave the app name readable.
 - Space the checkbox, category icon and app name consistently. Wrap long names as needed and measure row heights so text and borders fit. Avoid overlapping or clipping adjacent rows. Keep hover, selection and focus distinct.
@@ -59,7 +66,8 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 ## Dropdowns and dialogs
 
 - Main window and Settings dropdowns share the same dark style, corner rounding, right-aligned chevron, height, padding, hover and focus treatment. Check readability in both languages and at different DPI settings.
-- Settings and Info are modal. Center them over the main window on its display, fit them to the work area, and fall back to the main display if the original display is unavailable. Use the launcher icon in the title bar and taskbar.
+- Settings, Info and the unsaved profile confirmation are modal. Center them over the main window on its display, fit them to the work area, and fall back to the main display if the original display is unavailable. Use the launcher icon in the title bar and taskbar.
+- In the unsaved profile confirmation, use an orange heading, an orange Save button, a muted red Discard action and a neutral Cancel button. Give Cancel initial keyboard focus.
 - Keep the selected scale on small work areas. Use a scrollbar to make all content reachable and scroll the focused control into view when navigating by keyboard.
 - In Info, show games and apps, the detection note, game resolution, tools and recommendations, in that order. Sort entries within each group. Give Dual Monitor Tools and Intelligent Standby List Cleaner separate headings and descriptions. Name the tool's purpose, a concrete use and any setup it requires.
 - In Diagnostics, explain the local export and show the URL opened by **Report a bug**. Keep the address readable and copyable on small displays.

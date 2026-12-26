@@ -7,7 +7,20 @@
 namespace {
 bool english=false, verified=false;
 int updateAction=0;
+HWND findSettings(){
+ HWND dialog=nullptr;
+ while((dialog=FindWindowExW(nullptr,dialog,L"CS2LauncherNativeSettings",nullptr))){
+  if(GetWindowThreadProcessId(dialog,nullptr)==GetCurrentThreadId())return dialog;
+ }
+ return nullptr;
+}
 void checkDiagnosticSection(HWND dialog){
+ const wchar_t* headings[]={english?L"Launcher Monitor":L"Monitor des Launchers",english?L"Starting Position":L"Startposition"};
+ for(const auto* heading:headings){
+  HWND control=FindWindowExW(dialog,nullptr,L"STATIC",heading);
+  wchar_t text[64]{};
+  assert(control&&GetWindowTextW(control,text,64)>0&&std::wstring(text)==heading);
+ }
  HWND report=GetDlgItem(dialog,112);
  assert(report && (GetWindowLongPtrW(report,GWL_STYLE)&WS_TABSTOP));
  wchar_t label[64]{};
@@ -61,7 +74,7 @@ void checkDiagnosticSection(HWND dialog){
  assert(SendMessageW(destination,EM_GETLINECOUNT,0,0)*metrics.tmHeight<=urlClient.bottom);
 }
 void CALLBACK checkDiagnosticScaling(HWND,UINT,UINT_PTR timer,DWORD){
- HWND dialog=FindWindowW(L"CS2LauncherNativeSettings",nullptr);
+ HWND dialog=findSettings();
  if(!dialog)return;
  KillTimer(nullptr,timer);
  for(UINT dpi:{96u,120u,144u,192u}){
@@ -75,9 +88,9 @@ void CALLBACK checkDiagnosticScaling(HWND,UINT,UINT_PTR timer,DWORD){
 struct Search { HWND owner; HWND tooltip=nullptr; };
 BOOL CALLBACK findTooltip(HWND h,LPARAM p){auto& s=*reinterpret_cast<Search*>(p);wchar_t name[80]{};GetClassNameW(h,name,80);if(std::wstring(name)==TOOLTIPS_CLASSW && GetWindow(h,GW_OWNER)==s.owner){s.tooltip=h;return FALSE;}return TRUE;}
 std::wstring tipText(HWND tooltip,HWND dialog,int id){wchar_t text[512]{};TOOLINFOW t{};t.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));t.uFlags=TTF_IDISHWND;t.hwnd=dialog;t.uId=reinterpret_cast<UINT_PTR>(GetDlgItem(dialog,id));t.lpszText=text;SendMessageW(tooltip,TTM_GETTEXTW,0,reinterpret_cast<LPARAM>(&t));return text;}
-void CALLBACK check(HWND,UINT,UINT_PTR timer,DWORD){HWND dialog=FindWindowW(L"CS2LauncherNativeSettings",nullptr);if(!dialog)return;KillTimer(nullptr,timer);Search search{dialog};EnumThreadWindows(GetCurrentThreadId(),findTooltip,reinterpret_cast<LPARAM>(&search));assert(search.tooltip);checkDiagnosticSection(dialog);const wchar_t* de[]={L"Startposition: oben links",L"Startposition: oben rechts",L"Startposition: unten links",L"Startposition: unten rechts"};const wchar_t* en[]={L"Start position: top left",L"Start position: top right",L"Start position: bottom left",L"Start position: bottom right"};for(int i=0;i<4;i++)assert(tipText(search.tooltip,dialog,220+i)==(english?en[i]:de[i]));if(GetDlgItem(dialog,200)){auto text=tipText(search.tooltip,dialog,200);assert(text.find(english?L"Launcher monitor 1":L"Launcher-Monitor 1")!=std::wstring::npos);}for(int id:{101,102,104,103,105,106,107,112,220,221,222,223}){HWND control=GetDlgItem(dialog,id);assert(control);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(GetPropW(control,L"CS2SettingsHover"));SendMessageW(control,WM_MOUSELEAVE,0,0);assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,FALSE);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,TRUE);}verified=true;PostMessageW(dialog,WM_CLOSE,0,0);}
+void CALLBACK check(HWND,UINT,UINT_PTR timer,DWORD){HWND dialog=findSettings();if(!dialog)return;KillTimer(nullptr,timer);Search search{dialog};EnumThreadWindows(GetCurrentThreadId(),findTooltip,reinterpret_cast<LPARAM>(&search));assert(search.tooltip);checkDiagnosticSection(dialog);const wchar_t* de[]={L"Startposition: oben links",L"Startposition: oben rechts",L"Startposition: unten links",L"Startposition: unten rechts"};const wchar_t* en[]={L"Start position: top left",L"Start position: top right",L"Start position: bottom left",L"Start position: bottom right"};for(int i=0;i<4;i++)assert(tipText(search.tooltip,dialog,220+i)==(english?en[i]:de[i]));if(GetDlgItem(dialog,200)){auto text=tipText(search.tooltip,dialog,200);assert(text.find(english?L"Launcher monitor 1":L"Launcher-Monitor 1")!=std::wstring::npos);}for(int id:{101,102,104,103,105,106,107,112,220,221,222,223}){HWND control=GetDlgItem(dialog,id);assert(control);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(GetPropW(control,L"CS2SettingsHover"));SendMessageW(control,WM_MOUSELEAVE,0,0);assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,FALSE);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,TRUE);}verified=true;PostMessageW(dialog,WM_CLOSE,0,0);}
 void CALLBACK checkPositionButtons(HWND,UINT,UINT_PTR timer,DWORD){
- HWND dialog=FindWindowW(L"CS2LauncherNativeSettings",nullptr);
+ HWND dialog=findSettings();
  if(!dialog)return;
  KillTimer(nullptr,timer);
  for(int i=0;i<4;++i){
@@ -91,8 +104,34 @@ void CALLBACK checkPositionButtons(HWND,UINT,UINT_PTR timer,DWORD){
  }
  SendMessageW(dialog,WM_COMMAND,106,0);
 }
+int profileTransfers=0;
+void captureTransfer(HWND owner,settingsdialog::ProfileTransfer action){
+ assert(owner==findSettings());
+ assert(action==(profileTransfers==0?settingsdialog::ProfileTransfer::Export:settingsdialog::ProfileTransfer::Import));
+ ++profileTransfers;
+}
+void CALLBACK checkProfileTransfers(HWND,UINT,UINT_PTR timer,DWORD){
+ HWND dialog=findSettings();
+ if(!dialog)return;
+ KillTimer(nullptr,timer);
+ assert(GetDlgItem(dialog,117)&&GetDlgItem(dialog,118));
+ SendMessageW(dialog,WM_COMMAND,117,0);
+ SendMessageW(dialog,WM_COMMAND,118,0);
+ assert(profileTransfers==2&&IsWindow(dialog));
+ PostMessageW(dialog,WM_CLOSE,0,0);
+}
+void CALLBACK checkPausedUpdates(HWND,UINT,UINT_PTR timer,DWORD){
+ HWND dialog=findSettings();
+ if(!dialog)return;
+ KillTimer(nullptr,timer);
+ assert(!GetDlgItem(dialog,110)&&!GetDlgItem(dialog,111));
+ SendMessageW(dialog,WM_COMMAND,110,0);
+ assert(IsWindow(dialog));
+ SendMessageW(dialog,WM_COMMAND,106,0);
+}
+
 void CALLBACK checkUpdateOptions(HWND,UINT,UINT_PTR timer,DWORD){
- HWND dialog=FindWindowW(L"CS2LauncherNativeSettings",nullptr);
+ HWND dialog=findSettings();
  if(!dialog)return;
  KillTimer(nullptr,timer);
  HWND button=GetDlgItem(dialog,110),automatic=GetDlgItem(dialog,111);
@@ -121,8 +160,19 @@ int main(){INITCOMMONCONTROLSEX init{sizeof(init),ICC_WIN95_CLASSES};assert(Init
   assert(SetTimer(nullptr,0,20,checkDiagnosticScaling));
   assert(!settingsdialog::show(owner,settings,autostart));
  }
- profiles::Settings positions;
+ profiles::Settings paused;
+ paused.automaticUpdates=true;
  bool autostart=false;
+ assert(SetTimer(nullptr,0,20,checkPausedUpdates));
+ assert(settingsdialog::show(owner,paused,autostart));
+ assert(paused.automaticUpdates);
+
+ profiles::Settings transfer;
+ assert(SetTimer(nullptr,0,20,checkProfileTransfers));
+ assert(!settingsdialog::show(owner,transfer,autostart,nullptr,nullptr,captureTransfer));
+ assert(profileTransfers==2);
+
+ profiles::Settings positions;
  assert(SetTimer(nullptr,0,20,checkPositionButtons));
  assert(settingsdialog::show(owner,positions,autostart));
  assert(positions.corner==L"BottomRight");

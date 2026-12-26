@@ -6,6 +6,7 @@
 namespace launcher {
 struct MonitorInfo { std::wstring device; RECT bounds; RECT work; bool primary; };
 std::vector<MonitorInfo> monitors();
+std::wstring primaryDisplayAdapterName();
 bool currentPrimaryMode(DEVMODEW& mode, std::wstring& device);
 enum class RefreshStrategy { NoCompatibleMode, SavedRefreshRate, DesktopRefreshRate, SupportedRefreshRate };
 enum class PrimaryModeSupport { Supported, Unsupported, Unavailable };

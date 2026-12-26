@@ -21,9 +21,25 @@ Unter **Einstellungen** kann **Nach erfolgreichem Start beenden** aktiviert werd
 
 ## Auflösung übernehmen und Anzeige zurücksetzen
 
+Unter **Anzeigeoptionen** steht unter der ursprünglichen Auflösung die Grafikkarte, mit der der Windows-Hauptmonitor verbunden ist.
+
 Aktiviere unter **Spielauflösungen** das Kontrollkästchen in der Zeile des Spiels, wenn dessen Auflösung übernommen werden soll. Vor dem Spielstart versucht der Launcher, den Windows-Hauptmonitor auf die ermittelte Auflösung und eine unterstützte Bildwiederholrate umzustellen. Wenn Spiel und Desktop bereits dieselbe Auflösung verwenden, entfällt beim Wechsel zwischen Spiel und Desktop ein zusätzlicher Auflösungswechsel. Das kann den Wechsel beschleunigen. Die vorherige Anzeige und Desktop-Symbolpositionen werden gesichert. Ist die ursprüngliche Monitorkonfiguration bereits vollständig wiederhergestellt, kann der Launcher eine alte Sicherung archivieren und die aktuellen Symbolpositionen für den nächsten Start sichern. Fenster auf Nebenmonitoren werden nach einem Wechsel nach Möglichkeit zurückversetzt. Minimierte und maximierte Fenster bleiben dabei ausgespart. Mit **Anzeige zurücksetzen** kannst du die Sicherung wiederherstellen. Der Desktoplink-Button legt **GCR** zum Öffnen des Launchers und **GCR Display Reset** zum Zurücksetzen der Anzeige an. Bei einem Namenskonflikt verwendet er einen freien Namen. Der Launcher versucht, die Links auf dem Hauptmonitor zu platzieren und meldet, falls Explorer dies nicht bestätigen kann.
 
 Bei unklarer Spielkonfiguration, nicht unterstütztem Modus, automatisch angeordneten Desktop-Symbolen oder einer veränderten Monitorkonfiguration kann der Anzeigewechsel beziehungsweise Reset verweigert werden. Weichen die Desktop-Einträge von der Sicherung ab, aktualisiert GameCompReady die Explorer-Ansicht einmal und vergleicht sie im selben Reset erneut. Symbolpositionen werden nur wiederhergestellt, wenn die Einträge vollständig übereinstimmen. Beachte die Statusmeldung und bewahre vorhandene Sicherungsdateien bei einem Fehler auf. Stelle ältere PowerShell-Anzeigesicherungen mit der bisherigen PowerShell-Variante wieder her.
+
+## Profile speichern und sichern
+
+Bei ungespeicherten Änderungen erscheint ein Hinweis im Profilbereich. Beim Schließen oder Wechseln des Profils kannst du **Speichern**, **Verwerfen** oder **Abbrechen** wählen. **RUN** speichert das aktive Profil vor dem Start. Schlägt das Speichern fehl, bleiben die Änderungen im Launcher erhalten. **Esc** und das X im Dialog entsprechen **Abbrechen**.
+
+Unter **Einstellungen → Profile → Alle Profile exportieren** erstellst du eine JSON-Kopie deiner Profile einschließlich der aktuellen Änderungen. Die Datei enthält die Programmauswahl, Anzeigeoptionen und Spielfarben pro Profil. Windows-Pfade und allgemeine Launcher-Einstellungen bleiben auf dem ursprünglichen PC. **Profile importieren** fügt Profile aus dieser Datei hinzu. Bereits vorhandene Namen erhalten beim Import einen nummerierten Zusatz.
+
+## Eigene Spielfarben
+
+Unter **Anzeigeoptionen → Benutzerdefinierte Spielfarben** kannst du ein installiertes Spiel aufklappen. Stelle Farbtemperatur, Helligkeit, Farbton, Kontrast und Sättigung über die Schieberegler oder Zahlenfelder ein. Setze das Häkchen beim Spiel, um die Werte beim nächsten Start anzuwenden. Klicke vor dem Profilwechsel oder Schließen des Launchers auf **Profil speichern**, damit die Änderungen erhalten bleiben. **RUN** speichert das aktuelle Profil ebenfalls vor dem Start.
+
+Für benutzerdefinierte Spielfarben muss AMD Software: Adrenalin Edition installiert sein. GameCompReady wendet die Spielfarben am Hauptmonitor direkt über den AMD-Treiber an. Adrenalin kann geschlossen bleiben und sein Schalter **Custom Color** behält seine Einstellung. **(nicht unterstützt)** bedeutet, dass GameCompReady die AMD-Software, den Treiber oder den Monitor nicht eindeutig prüfen konnte.
+
+Vor der ersten Änderung sichert GameCompReady die Desktop-Farbwerte und den Modus der Farbtemperatur. **Anzeige zurücksetzen** oder **GCR Display Reset** stellt den gesicherten Zustand auch dann wieder her, wenn die Auflösung gleich blieb. Lass für den Reset denselben Monitor angeschlossen. Beim Wiederherstellen einer älteren Sicherung kann Adrenalin kurz erscheinen, um den gespeicherten Schalter **Custom Color** zurückzusetzen. Scheitert der Reset, bleibt die Sicherung erhalten.
 
 ## Diagnose und Fehlermeldungen
 
@@ -39,7 +55,7 @@ Profile und native Einstellungen liegen unter `%LOCALAPPDATA%\CS2-Initializer\Na
 
 Beende GameCompReady. Sobald ein Release verfügbar ist, verwende das vollständige ZIP von [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases). Du kannst es auch in einen neuen Ordner entpacken und deine Verknüpfungen darauf umstellen. Profile und Einstellungen bleiben im Windows-Benutzerordner erhalten.
 
-**Geplante Funktion:** Automatische Installation geprüfter Updates. Der Launcher kann öffentliche Releases ohne GitHub-Anmeldung abfragen. Die Installation eines EXE-Updates setzt eine gültige Codesignatur und ein passendes hinterlegtes Herausgeberzertifikat voraus.
+**Updates in der App sind vorübergehend deaktiviert.** Die geplante Updatesuche vergleicht die installierte Version mit dem neuesten öffentlichen GitHub-Release. Die Installation eines EXE-Updates setzt eine gültige Codesignatur und ein passendes hinterlegtes Herausgeberzertifikat voraus.
 
 ## Spiele und Anzeige
 

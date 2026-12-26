@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "CheckboxStyle.h"
+#include "ControlFocus.h"
 #include "UiIcons.h"
 #include <algorithm>
 #include <new>
@@ -56,11 +57,11 @@ LRESULT CALLBACK checkboxProc(HWND button, UINT message, WPARAM wParam, LPARAM l
             DrawTextW(dc, label.c_str(), static_cast<int>(label.size()), &textArea, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
             if (oldFont) SelectObject(dc, oldFont);
         }
-        if (GetFocus() == button && enabled) { RECT focus = area; InflateRect(&focus, -1, -1); DrawFocusRect(dc, &focus); }
+        if (controlfocus::visible(button)) controlfocus::draw(dc, area, dpi);
         EndPaint(button, &paint); return 0;
     }
     LRESULT result = CallWindowProcW(original, button, message, wParam, lParam);
-    if (message == BM_SETCHECK || message == BM_CLICK || message == WM_LBUTTONUP || message == WM_KEYUP || message == WM_SETTEXT || message == WM_ENABLE || message == WM_SETFOCUS || message == WM_KILLFOCUS || message == WM_DPICHANGED)
+    if (message == BM_SETCHECK || message == BM_CLICK || message == WM_LBUTTONUP || message == WM_KEYUP || message == WM_SETTEXT || message == WM_ENABLE || message == WM_SETFOCUS || message == WM_KILLFOCUS || message == WM_UPDATEUISTATE || message == WM_DPICHANGED)
         InvalidateRect(button, nullptr, FALSE);
     return result;
 }

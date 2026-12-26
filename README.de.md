@@ -26,6 +26,12 @@ Wenn du am selben PC arbeitest und spielst, brauchst du die Programme für deine
 2. **Ein Profil speichern.** Wähle ein Spiel sowie den Sprachchat und die Werkzeuge, die du für die Sitzung brauchst. GameCompReady wählt bei Bedarf die zugehörige Spieleplattform mit aus. Speichere das Profil für deine nächsten Sitzungen.
 3. **Die Spielsitzung starten.** Wähle dein Profil und klicke auf **RUN**. Nimm für eine FACEIT-Sitzung **FACEIT** und **FACEIT Anti-Cheat** ins Profil auf. Melde dich bei Bedarf im Anti-Cheat an. Im **Startprotokoll** siehst du, was bereits läuft, was als Nächstes startet und wo deine Hilfe gefragt ist.
 
+### 💾 Profile speichern und sichern
+
+Im Profilbereich erscheint ein Hinweis auf ungespeicherte Änderungen. Beim Schließen oder Profilwechsel kannst du **Speichern**, **Verwerfen** oder **Abbrechen** wählen. **RUN** speichert das aktive Profil vor dem Start.
+
+Unter **Einstellungen → Profile** erstellst du mit **Alle Profile exportieren** eine JSON-Sicherung. Mit **Profile importieren** fügst du Profile aus einer Sicherung hinzu. Vorhandene Profile bleiben erhalten. Bei gleichen Namen erhalten die importierten Profile einen nummerierten Zusatz. Mehr dazu in der [Anleitung zur Profilsicherung](Native/Full/Anleitung.md#profile-speichern-und-sichern).
+
 ### 🛡️ Erster Start unter Windows
 
 Die Codesignierung ist in Arbeit. Wenn dein ZIP vom offiziellen Projekt stammt und SmartScreen lediglich vor einer unbekannten App warnt, klicke auf **Weitere Informationen → Trotzdem ausführen**, sofern Windows die Option anbietet. Brich ab, wenn Windows Schadsoftware meldet oder dein Gerät den Start blockiert. [Microsoft-Anleitung zu SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
@@ -60,7 +66,7 @@ GameCompReady führt diese Spiele und Clients im Katalog. Ob der Start über Gam
 - Ubisoft Connect
 - VALORANT (Riot Client erforderlich)
 
-## 🎨 Benutzerdefinierte Spielfarben im nächsten Build
+## 🎨 Benutzerdefinierte Spielfarben
 
 **AMD Software: Adrenalin Edition muss installiert sein.** Unter **Anzeigeoptionen → Benutzerdefinierte Spielfarben** kannst du für ein installiertes Spiel die Farbtemperatur, Helligkeit, den Farbton, den Kontrast und die Sättigung einstellen. GameCompReady wendet die Werte vor dem Spielstart auf dem Hauptmonitor an. Das Adrenalin-Fenster kann geschlossen bleiben. Mit **Anzeige zurücksetzen** stellst du die gespeicherten Desktop-Farben wieder her.
 
@@ -79,7 +85,7 @@ GameCompReady führt diese Spiele und Clients im Katalog. Ob der Start über Gam
 
 Sobald ein neues ZIP verfügbar ist, beende GameCompReady und entpacke das vollständige ZIP für ein manuelles Update. Deine Profile bleiben im Windows-Benutzerordner erhalten.
 
-**Geplant:** Automatische Installation geprüfter Updates, sobald die Codesignierung und der öffentliche Release-Prozess bereit sind.
+**Updates in der App sind vorübergehend deaktiviert.** Die Updatesuche und die automatische Installation werden freigegeben, sobald der signierte Release-Prozess bereit ist.
 
 ## 🐛 Hilfe und Fehlermeldungen
 

@@ -1,4 +1,5 @@
 #include "SettingsDialog.h"
+#include "ControlFocus.h"
 #include "UiIcons.h"
 #include "ModalLayout.h"
 #include <windows.h>
@@ -10,14 +11,16 @@
 #include <array>
 #include <algorithm>
 namespace settingsdialog { namespace {
-constexpr int Monitor=101, Corner=102, Tray=103, Language=104, Auto=105, Save=106, Cancel=107, Export=108, ExitAfter=109, CheckUpdates=110, AutoUpdates=111, ReportBug=112, DiagnosticDetails=113, DiagnosticPrivacy=114, ReportDestinationHint=115, ReportDestination=116, MonitorButton=200, CornerButton=220;
-constexpr int contentWidth=460,contentHeight=794,updatesSectionHeight=93;
+constexpr int Monitor=101, Corner=102, Tray=103, Language=104, Auto=105, Save=106, Cancel=107, Export=108, ExitAfter=109, CheckUpdates=110, AutoUpdates=111, ReportBug=112, DiagnosticDetails=113, DiagnosticPrivacy=114, ReportDestinationHint=115, ReportDestination=116, ExportProfiles=117, ImportProfiles=118, MonitorButton=200, CornerButton=220;
+constexpr int contentWidth=460,contentHeight=794,updatesSectionHeight=93,profileSectionHeight=72;
 constexpr wchar_t bugReportUrl[]=L"https://github.com/ReAlNoMo/GameCompReady/issues/new?template=problem-report.yml";
 bool usesNormalFont(const wchar_t* type,int id) {
  return _wcsicmp(type,L"STATIC")!=0||id==DiagnosticDetails||id==DiagnosticPrivacy||id==ReportDestinationHint;
 }
 struct Dialog { HWND owner=nullptr; modal::Layout layout{contentWidth,contentHeight}; void (*exportDiagnostics)(HWND)=nullptr; profiles::Settings value; bool autostart=false,accepted=false,updatesRequested=false,updatesAvailable=false; HWND window=nullptr,tooltip=nullptr; UINT dpi=96; HFONT font=nullptr,bold=nullptr; HBRUSH bg=nullptr; std::vector<std::wstring> monitors,labels; std::vector<RECT> bounds; std::array<std::wstring,10> tips;
- int height() const { return contentHeight-(updatesAvailable?0:updatesSectionHeight); }
+ void (*transferProfiles)(HWND, ProfileTransfer)=nullptr;
+ int profileTop() const { return contentHeight-48-(updatesAvailable?0:updatesSectionHeight); }
+ int height() const { return profileTop()+48+(transferProfiles?profileSectionHeight:0); }
 };
 constexpr wchar_t hoverProperty[]=L"CS2SettingsHover";
 LRESULT CALLBACK hoverProc(HWND h,UINT message,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR){
@@ -26,12 +29,12 @@ LRESULT CALLBACK hoverProc(HWND h,UINT message,WPARAM wp,LPARAM lp,UINT_PTR id,D
   InvalidateRect(h,nullptr,FALSE);
  if(message==WM_NCDESTROY){RemovePropW(h,hoverProperty);RemoveWindowSubclass(h,hoverProc,id);}
  int controlId=GetDlgCtrlID(h);
- if(message==WM_SETFOCUS||message==WM_KILLFOCUS)InvalidateRect(h,nullptr,FALSE);
+ if(message==WM_SETFOCUS||message==WM_KILLFOCUS||message==WM_UPDATEUISTATE)InvalidateRect(h,nullptr,FALSE);
  if(message==WM_ERASEBKGND&&(controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates))return 1;
- if(message==WM_PAINT&&(controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates)){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(RGB(26,29,34));FillRect(dc,&r,bg);DeleteObject(bg);int side=MulDiv(16,GetDpiForWindow(h),96);RECT box{1,(r.bottom-side)/2,1+side,(r.bottom+side)/2};bool checked=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED;HBRUSH fill=CreateSolidBrush(checked?RGB(255,157,60):RGB(30,33,38));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(115,125,135));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,box.left,box.top,box.right,box.bottom,MulDiv(5,GetDpiForWindow(h),96),MulDiv(5,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);if(checked)uiicons::draw(dc,box,GetDpiForWindow(h),uiicons::Icon::Check,RGB(20,20,20),14);wchar_t text[256]{};GetWindowTextW(h,text,256);r.left=box.right+MulDiv(9,GetDpiForWindow(h),96);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,text,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE);if(GetFocus()==h){InflateRect(&r,-1,-1);DrawFocusRect(dc,&r);}SelectObject(dc,old);EndPaint(h,&ps);return 0;}
+ if(message==WM_PAINT&&(controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates)){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(RGB(26,29,34));FillRect(dc,&r,bg);DeleteObject(bg);int side=MulDiv(16,GetDpiForWindow(h),96);RECT box{1,(r.bottom-side)/2,1+side,(r.bottom+side)/2};bool checked=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED;HBRUSH fill=CreateSolidBrush(checked?RGB(255,157,60):RGB(30,33,38));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(115,125,135));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,box.left,box.top,box.right,box.bottom,MulDiv(5,GetDpiForWindow(h),96),MulDiv(5,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);if(checked)uiicons::draw(dc,box,GetDpiForWindow(h),uiicons::Icon::Check,RGB(20,20,20),14);wchar_t text[256]{};GetWindowTextW(h,text,256);r.left=box.right+MulDiv(9,GetDpiForWindow(h),96);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,text,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE);if(controlfocus::visible(h)){GetClientRect(h,&r);controlfocus::draw(dc,r,GetDpiForWindow(h));}SelectObject(dc,old);EndPaint(h,&ps);return 0;}
  LRESULT result=DefSubclassProc(h,message,wp,lp);
  if((controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates)&&(message==BM_SETCHECK||message==WM_ENABLE))InvalidateRect(h,nullptr,FALSE);
- if(message==WM_PAINT&&(controlId==Monitor||controlId==Corner||controlId==Language)){HDC dc=GetDC(h);if(dc){RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(RGB(26,29,34));FillRect(dc,&r,bg);DeleteObject(bg);HBRUSH fill=CreateSolidBrush(RGB(17,19,22));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(72,79,88));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,r.left,r.top,r.right,r.bottom,MulDiv(7,GetDpiForWindow(h),96),MulDiv(7,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);const UINT dpi=GetDpiForWindow(h);r.left+=MulDiv(8,dpi,96);r.right-=MulDiv(24,dpi,96);wchar_t value[512]{};GetWindowTextW(h,value,512);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,value,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(dc,old);GetClientRect(h,&r);RECT arrow{r.right-MulDiv(22,dpi,96),r.top,r.right-MulDiv(3,dpi,96),r.bottom};uiicons::draw(dc,arrow,dpi,uiicons::Icon::ChevronDown,IsWindowEnabled(h)?RGB(165,175,185):RGB(119,129,139),14);if(GetFocus()==h){InflateRect(&r,-3,-3);DrawFocusRect(dc,&r);}ReleaseDC(h,dc);}}
+ if(message==WM_PAINT&&(controlId==Monitor||controlId==Corner||controlId==Language)){HDC dc=GetDC(h);if(dc){RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(RGB(26,29,34));FillRect(dc,&r,bg);DeleteObject(bg);HBRUSH fill=CreateSolidBrush(RGB(17,19,22));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(72,79,88));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,r.left,r.top,r.right,r.bottom,MulDiv(7,GetDpiForWindow(h),96),MulDiv(7,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);const UINT dpi=GetDpiForWindow(h);r.left+=MulDiv(8,dpi,96);r.right-=MulDiv(24,dpi,96);wchar_t value[512]{};GetWindowTextW(h,value,512);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,value,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(dc,old);GetClientRect(h,&r);RECT arrow{r.right-MulDiv(22,dpi,96),r.top,r.right-MulDiv(3,dpi,96),r.bottom};uiicons::draw(dc,arrow,dpi,uiicons::Icon::ChevronDown,IsWindowEnabled(h)?RGB(165,175,185):RGB(119,129,139),14);if(controlfocus::visible(h))controlfocus::draw(dc,r,dpi);ReleaseDC(h,dc);}}
  return result;
 }
 void addTip(Dialog* d,HWND child,size_t index,const std::wstring& text){if(!d->tooltip||!child||index>=d->tips.size())return;d->tips[index]=text;TOOLINFOW tip{};tip.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tip.uFlags=TTF_IDISHWND|TTF_SUBCLASS;tip.hwnd=d->window;tip.uId=reinterpret_cast<UINT_PTR>(child);tip.lpszText=const_cast<wchar_t*>(d->tips[index].c_str());SendMessageW(d->tooltip,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tip));SetWindowSubclass(child,hoverProc,1,0);}
@@ -115,11 +118,7 @@ void drawPositionButton(const Dialog* dialog, const DRAWITEMSTRUCT& item, bool m
   Polyline(dc, corner, static_cast<int>(std::size(corner)));
  }
 
- if (item.itemState & ODS_FOCUS) {
-  RECT focus = bounds;
-  InflateRect(&focus, -scale(dialog, 1), -scale(dialog, 1));
-  DrawFocusRect(dc, &focus);
- }
+ if (controlfocus::visible(item)) controlfocus::draw(dc, bounds, dialog->dpi);
  RestoreDC(dc, saved);
  if (compactNumber) DeleteObject(compactNumber);
  if (marker) DeleteObject(marker);
@@ -150,7 +149,7 @@ void setFonts(HWND window,Dialog& dialog){
 }
 LRESULT CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){auto* d=reinterpret_cast<Dialog*>(GetWindowLongPtrW(w,GWLP_USERDATA));if(m==WM_NCCREATE){d=static_cast<Dialog*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(d));d->window=w;}if(!d)return DefWindowProcW(w,m,wp,lp);bool en=d->value.language==L"en";switch(m){
 case WM_CREATE:{d->bg=CreateSolidBrush(RGB(26,29,34));setFonts(w,*d);EnumDisplayMonitors(nullptr,nullptr,enumerate,reinterpret_cast<LPARAM>(d));
-control(d,L"STATIC",en?L"Launcher monitor":L"Monitor des Launchers",0,0,20,16,420,22);auto box=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,Monitor,20,40,420,250);int selected=-1;for(size_t i=0;i<d->monitors.size();++i){std::wstring title=L"Monitor "+std::to_wstring(i+1)+L"  ("+d->labels[i]+L")";SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(title.c_str()));if(_wcsicmp(d->monitors[i].c_str(),d->value.monitor.c_str())==0)selected=static_cast<int>(i);}SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(en?L"Primary monitor (fallback)":L"Hauptmonitor (Rückfall)"));if(selected<0)selected=static_cast<int>(d->monitors.size());SendMessageW(box,CB_SETCURSEL,selected,0);
+control(d,L"STATIC",en?L"Launcher Monitor":L"Monitor des Launchers",0,0,20,16,420,22);auto box=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,Monitor,20,40,420,250);int selected=-1;for(size_t i=0;i<d->monitors.size();++i){std::wstring title=L"Monitor "+std::to_wstring(i+1)+L"  ("+d->labels[i]+L")";SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(title.c_str()));if(_wcsicmp(d->monitors[i].c_str(),d->value.monitor.c_str())==0)selected=static_cast<int>(i);}SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(en?L"Primary monitor (fallback)":L"Hauptmonitor (Rückfall)"));if(selected<0)selected=static_cast<int>(d->monitors.size());SendMessageW(box,CB_SETCURSEL,selected,0);
 if(!d->bounds.empty()){
  RECT desktop=d->bounds.front();
  for(const auto& monitor:d->bounds)UnionRect(&desktop,&desktop,&monitor);
@@ -175,7 +174,7 @@ if(!d->bounds.empty()){
           tile.left,tile.top,tile.right-tile.left,tile.bottom-tile.top);
  }
 }
-control(d,L"STATIC",en?L"Starting position":L"Startposition",0,0,20,126,200,20);auto corner=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,Corner,20,148,200,180);const wchar_t* names[]={en?L"Top left":L"Oben links",en?L"Top right":L"Oben rechts",en?L"Bottom left":L"Unten links",en?L"Bottom right":L"Unten rechts"};const wchar_t* ids[]={L"TopLeft",L"TopRight",L"BottomLeft",L"BottomRight"};int n=0;for(int i=0;i<4;i++){SendMessageW(corner,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(names[i]));if(d->value.corner==ids[i])n=i;}SendMessageW(corner,CB_SETCURSEL,n,0);for(int i=0;i<4;++i)control(d,L"BUTTON",names[i],BS_OWNERDRAW|WS_TABSTOP,CornerButton+i,238+i*49,145,42,32);
+control(d,L"STATIC",en?L"Starting Position":L"Startposition",0,0,20,126,200,20);auto corner=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,Corner,20,148,200,180);const wchar_t* names[]={en?L"Top left":L"Oben links",en?L"Top right":L"Oben rechts",en?L"Bottom left":L"Unten links",en?L"Bottom right":L"Unten rechts"};const wchar_t* ids[]={L"TopLeft",L"TopRight",L"BottomLeft",L"BottomRight"};int n=0;for(int i=0;i<4;i++){SendMessageW(corner,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(names[i]));if(d->value.corner==ids[i])n=i;}SendMessageW(corner,CB_SETCURSEL,n,0);for(int i=0;i<4;++i)control(d,L"BUTTON",names[i],BS_OWNERDRAW|WS_TABSTOP,CornerButton+i,238+i*49,145,42,32);
 auto tray=control(d,L"BUTTON",en?L"Minimize to system tray":L"Im Infobereich minimieren",BS_AUTOCHECKBOX|WS_TABSTOP,Tray,20,198,350,25);SendMessageW(tray,BM_SETCHECK,d->value.minimize==L"Tray"?BST_CHECKED:BST_UNCHECKED,0);auto autoBox=control(d,L"BUTTON",en?L"Start with Windows":L"Mit Windows starten",BS_AUTOCHECKBOX|WS_TABSTOP,Auto,20,230,350,25);SendMessageW(autoBox,BM_SETCHECK,d->autostart?BST_CHECKED:BST_UNCHECKED,0);auto exitBox=control(d,L"BUTTON",en?L"Exit after successful launch":L"Nach erfolgreichem Start beenden",BS_AUTOCHECKBOX|WS_TABSTOP,ExitAfter,20,262,400,25);SendMessageW(exitBox,BM_SETCHECK,d->value.exitAfterLaunch?BST_CHECKED:BST_UNCHECKED,0);control(d,L"STATIC",en?L"Language":L"Sprache",0,0,20,299,100,20);auto lang=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,Language,20,320,200,100);SendMessageW(lang,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Deutsch"));SendMessageW(lang,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"English"));SendMessageW(lang,CB_SETCURSEL,en?1:0,0);
 control(d,L"STATIC",en?L"Diagnostics":L"Diagnose",0,0,20,362,200,22);
 control(d,L"STATIC",en
@@ -202,11 +201,17 @@ if(d->updatesAvailable){
  SendMessageW(automatic,BM_SETCHECK,d->value.automaticUpdates?BST_CHECKED:BST_UNCHECKED,0);
  control(d,L"BUTTON",en?L"Check for updates":L"Nach Updates suchen",BS_OWNERDRAW|WS_TABSTOP,CheckUpdates,20,705,200,32);
 }
+if(d->transferProfiles){
+ const int top=d->profileTop();
+ control(d,L"STATIC",en?L"Profiles":L"Profile",0,0,20,top,420,22);
+ control(d,L"BUTTON",en?L"Export all profiles":L"Alle Profile exportieren",BS_OWNERDRAW|WS_TABSTOP,ExportProfiles,20,top+24,200,32);
+ control(d,L"BUTTON",en?L"Import profiles":L"Profile importieren",BS_OWNERDRAW|WS_TABSTOP,ImportProfiles,230,top+24,210,32);
+}
 control(d,L"BUTTON",en?L"Save":L"Speichern",BS_OWNERDRAW|WS_TABSTOP,Save,260,d->height()-48,85,32);
 control(d,L"BUTTON",en?L"Cancel":L"Abbrechen",BS_OWNERDRAW|WS_TABSTOP,Cancel,355,d->height()-48,85,32);
 d->tooltip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,w,nullptr,reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(w,GWLP_HINSTANCE)),nullptr);
 for(size_t i=0;i<d->monitors.size()&&i<6;++i)addTip(d,GetDlgItem(w,MonitorButton+static_cast<int>(i)),i,(en?L"Launcher monitor ":L"Launcher-Monitor ")+std::to_wstring(i+1)+L" ("+d->labels[i]+L")");
-const wchar_t* cornerDe[]={L"Startposition: oben links",L"Startposition: oben rechts",L"Startposition: unten links",L"Startposition: unten rechts"};const wchar_t* cornerEn[]={L"Start position: top left",L"Start position: top right",L"Start position: bottom left",L"Start position: bottom right"};for(int i=0;i<4;++i)addTip(d,GetDlgItem(w,CornerButton+i),6+static_cast<size_t>(i),en?cornerEn[i]:cornerDe[i]);for(int id:{Monitor,Corner,Language,Tray,Auto,ExitAfter,Save,Cancel,Export,ReportBug,CheckUpdates,AutoUpdates}){HWND child=GetDlgItem(w,id);if(child)SetWindowSubclass(child,hoverProc,1,0);}d->layout.update(w,d->dpi);return 0;}
+const wchar_t* cornerDe[]={L"Startposition: oben links",L"Startposition: oben rechts",L"Startposition: unten links",L"Startposition: unten rechts"};const wchar_t* cornerEn[]={L"Start position: top left",L"Start position: top right",L"Start position: bottom left",L"Start position: bottom right"};for(int i=0;i<4;++i)addTip(d,GetDlgItem(w,CornerButton+i),6+static_cast<size_t>(i),en?cornerEn[i]:cornerDe[i]);for(int id:{Monitor,Corner,Language,Tray,Auto,ExitAfter,Save,Cancel,Export,ReportBug,CheckUpdates,AutoUpdates,ExportProfiles,ImportProfiles}){HWND child=GetDlgItem(w,id);if(child)SetWindowSubclass(child,hoverProc,1,0);}d->layout.update(w,d->dpi);return 0;}
 case WM_DPICHANGED:{
  d->dpi=HIWORD(wp);
  modal::resize(w,modal::place(d->owner,*reinterpret_cast<RECT*>(lp),contentWidth,d->height(),d->dpi));
@@ -236,7 +241,7 @@ case WM_DRAWITEM:{
   drawPositionButton(d, *it, isMonitor, index, selected);
   return TRUE;
  }
- bool hot=IsWindowEnabled(it->hwndItem) && GetPropW(it->hwndItem,hoverProperty);COLORREF bg=it->CtlID==Save?RGB(255,157,60):RGB(48,53,62);HBRUSH base=CreateSolidBrush(RGB(26,29,34));FillRect(it->hDC,&it->rcItem,base);DeleteObject(base);HBRUSH brush=CreateSolidBrush(bg);HPEN edge=CreatePen(PS_SOLID,1,hot?RGB(255,157,60):it->CtlID==Save?RGB(255,157,60):RGB(65,72,82));HGDIOBJ oldBrush=SelectObject(it->hDC,brush),oldEdge=SelectObject(it->hDC,edge);RoundRect(it->hDC,it->rcItem.left,it->rcItem.top,it->rcItem.right,it->rcItem.bottom,scale(d,8),scale(d,8));SelectObject(it->hDC,oldBrush);SelectObject(it->hDC,oldEdge);DeleteObject(brush);DeleteObject(edge);SetBkMode(it->hDC,TRANSPARENT);SetTextColor(it->hDC,it->CtlID==Save?RGB(20,20,20):RGB(240,242,245));wchar_t text[64]{};GetWindowTextW(it->hwndItem,text,64);RECT rect=it->rcItem;DrawTextW(it->hDC,text,-1,&rect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);if(it->itemState&ODS_FOCUS){InflateRect(&rect,-3,-3);DrawFocusRect(it->hDC,&rect);}return TRUE;}
+ bool hot=IsWindowEnabled(it->hwndItem) && GetPropW(it->hwndItem,hoverProperty);COLORREF bg=it->CtlID==Save?RGB(255,157,60):RGB(48,53,62);HBRUSH base=CreateSolidBrush(RGB(26,29,34));FillRect(it->hDC,&it->rcItem,base);DeleteObject(base);HBRUSH brush=CreateSolidBrush(bg);HPEN edge=CreatePen(PS_SOLID,1,hot?RGB(255,157,60):it->CtlID==Save?RGB(255,157,60):RGB(65,72,82));HGDIOBJ oldBrush=SelectObject(it->hDC,brush),oldEdge=SelectObject(it->hDC,edge);RoundRect(it->hDC,it->rcItem.left,it->rcItem.top,it->rcItem.right,it->rcItem.bottom,scale(d,8),scale(d,8));SelectObject(it->hDC,oldBrush);SelectObject(it->hDC,oldEdge);DeleteObject(brush);DeleteObject(edge);SetBkMode(it->hDC,TRANSPARENT);SetTextColor(it->hDC,it->CtlID==Save?RGB(20,20,20):RGB(240,242,245));wchar_t text[64]{};GetWindowTextW(it->hwndItem,text,64);RECT rect=it->rcItem;DrawTextW(it->hDC,text,-1,&rect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);if(controlfocus::visible(*it))controlfocus::draw(it->hDC,it->rcItem,d->dpi,it->CtlID==Save?RGB(35,25,17):RGB(235,237,240));return TRUE;}
 case WM_COMMAND:{
  int id=LOWORD(wp);
  if(id==ReportBug&&HIWORD(wp)==BN_CLICKED){
@@ -247,12 +252,18 @@ case WM_COMMAND:{
    en?L"Report a bug":L"Fehler melden",MB_OK|MB_ICONWARNING);
   return 0;
  }
- if(id==CheckUpdates){d->updatesRequested=true;DestroyWindow(w);return 0;}if(id==Export){if(d->exportDiagnostics)d->exportDiagnostics(w);return 0;}if(id>=MonitorButton&&id<MonitorButton+6){SendDlgItemMessageW(w,Monitor,CB_SETCURSEL,id-MonitorButton,0);redraw(w,MonitorButton,6);return 0;}if(id==Monitor&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,MonitorButton,6);return 0;}if(id>=CornerButton&&id<CornerButton+4){SendDlgItemMessageW(w,Corner,CB_SETCURSEL,id-CornerButton,0);redraw(w,CornerButton,4);return 0;}if(id==Corner&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,CornerButton,4);return 0;}if(id==Save){int i=static_cast<int>(SendDlgItemMessageW(w,Monitor,CB_GETCURSEL,0,0));d->value.monitor=i>=0&&static_cast<size_t>(i)<d->monitors.size()?d->monitors[i]:L"";const wchar_t* ids[]={L"TopLeft",L"TopRight",L"BottomLeft",L"BottomRight"};int c=static_cast<int>(SendDlgItemMessageW(w,Corner,CB_GETCURSEL,0,0));d->value.corner=ids[c>=0&&c<4?c:0];d->value.minimize=SendDlgItemMessageW(w,Tray,BM_GETCHECK,0,0)==BST_CHECKED?L"Tray":L"Taskbar";d->value.exitAfterLaunch=SendDlgItemMessageW(w,ExitAfter,BM_GETCHECK,0,0)==BST_CHECKED;if(d->updatesAvailable)d->value.automaticUpdates=SendDlgItemMessageW(w,AutoUpdates,BM_GETCHECK,0,0)==BST_CHECKED;d->value.language=SendDlgItemMessageW(w,Language,CB_GETCURSEL,0,0)==1?L"en":L"de";d->autostart=SendDlgItemMessageW(w,Auto,BM_GETCHECK,0,0)==BST_CHECKED;d->accepted=true;DestroyWindow(w);return 0;}if(id==Cancel||id==IDCANCEL){DestroyWindow(w);return 0;}break;}
+ if((id==ExportProfiles||id==ImportProfiles)&&HIWORD(wp)==BN_CLICKED){
+  if(d->transferProfiles)d->transferProfiles(w,id==ExportProfiles?ProfileTransfer::Export:ProfileTransfer::Import);
+  return 0;
+ }
+ if(id==CheckUpdates){if(d->updatesAvailable){d->updatesRequested=true;DestroyWindow(w);}return 0;}if(id==Export){if(d->exportDiagnostics)d->exportDiagnostics(w);return 0;}if(id>=MonitorButton&&id<MonitorButton+6){SendDlgItemMessageW(w,Monitor,CB_SETCURSEL,id-MonitorButton,0);redraw(w,MonitorButton,6);return 0;}if(id==Monitor&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,MonitorButton,6);return 0;}if(id>=CornerButton&&id<CornerButton+4){SendDlgItemMessageW(w,Corner,CB_SETCURSEL,id-CornerButton,0);redraw(w,CornerButton,4);return 0;}if(id==Corner&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,CornerButton,4);return 0;}if(id==Save){int i=static_cast<int>(SendDlgItemMessageW(w,Monitor,CB_GETCURSEL,0,0));d->value.monitor=i>=0&&static_cast<size_t>(i)<d->monitors.size()?d->monitors[i]:L"";const wchar_t* ids[]={L"TopLeft",L"TopRight",L"BottomLeft",L"BottomRight"};int c=static_cast<int>(SendDlgItemMessageW(w,Corner,CB_GETCURSEL,0,0));d->value.corner=ids[c>=0&&c<4?c:0];d->value.minimize=SendDlgItemMessageW(w,Tray,BM_GETCHECK,0,0)==BST_CHECKED?L"Tray":L"Taskbar";d->value.exitAfterLaunch=SendDlgItemMessageW(w,ExitAfter,BM_GETCHECK,0,0)==BST_CHECKED;if(d->updatesAvailable)d->value.automaticUpdates=SendDlgItemMessageW(w,AutoUpdates,BM_GETCHECK,0,0)==BST_CHECKED;d->value.language=SendDlgItemMessageW(w,Language,CB_GETCURSEL,0,0)==1?L"en":L"de";d->autostart=SendDlgItemMessageW(w,Auto,BM_GETCHECK,0,0)==BST_CHECKED;d->accepted=true;DestroyWindow(w);return 0;}if(id==Cancel||id==IDCANCEL){DestroyWindow(w);return 0;}break;}
 case WM_CLOSE:DestroyWindow(w);return 0;case WM_DESTROY:DeleteObject(d->font);DeleteObject(d->bold);DeleteObject(d->bg);d->font=nullptr;d->bg=nullptr;d->window=nullptr;return 0;}return DefWindowProcW(w,m,wp,lp);}
 }
-bool show(HWND owner,profiles::Settings& settings,bool& autostart,void (*exportDiagnostics)(HWND),bool* checkUpdates){
+bool show(HWND owner,profiles::Settings& settings,bool& autostart,void (*exportDiagnostics)(HWND),bool* checkUpdates,
+          void (*transferProfiles)(HWND, ProfileTransfer)){
  Dialog d;
  d.updatesAvailable=checkUpdates!=nullptr;
+ d.transferProfiles=transferProfiles;
  d.layout=modal::Layout(contentWidth,d.height());
  d.owner=owner;
  d.exportDiagnostics=exportDiagnostics;

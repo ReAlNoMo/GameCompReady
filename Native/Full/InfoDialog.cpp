@@ -1,4 +1,5 @@
 #include "InfoDialog.h"
+#include "ControlFocus.h"
 #include "ModalLayout.h"
 #include <algorithm>
 #include <dwmapi.h>
@@ -103,7 +104,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
    s->layout.add(c,x,y,width,height);
    return c;
   };
-  make(L"STATIC",s->english?L"Supported applications and information":L"Unterstützte Programme und Infos",0,20,18,520,30,titleId);
+  make(L"STATIC",s->english?L"Supported Applications and Information":L"Unterstützte Programme und Infos",0,20,18,520,30,titleId);
   std::vector<std::wstring> games,apps;
   const programs::App* dmt=nullptr;
   const programs::App* islc=nullptr;
@@ -123,7 +124,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
   const int appsEnd=group(s->english?L"Apps":L"Programme",apps,286,groupsTop,11,4);
   const int detailsY=std::max(gamesEnd,appsEnd);
   make(L"STATIC",s->english?L"Some installed apps may not be detected.":L"Installierte Apps werden nicht immer erkannt.",SS_LEFT,20,detailsY,520,24,19);
-  make(L"STATIC",s->english?L"Game resolution":L"Spielauflösung",SS_LEFT,20,detailsY+31,520,22,resolutionHeadingId);
+  make(L"STATIC",s->english?L"Game Resolution":L"Spielauflösung",SS_LEFT,20,detailsY+31,520,22,resolutionHeadingId);
   make(L"STATIC",s->english
    ?L"GameCompReady can apply the saved game resolution to your main monitor. When the game and desktop use the same resolution, Windows can switch between them faster because it does not have to change the display resolution."
    :L"GameCompReady kann die gespeicherte Spielauflösung auf den Hauptmonitor übernehmen. Nutzen Spiel und Desktop dieselbe Auflösung, kann der Wechsel zwischen Spiel und Desktop schneller gehen, weil Windows die Bildschirmauflösung dabei nicht umstellen muss.",
@@ -188,7 +189,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
   SetBkColor(dc,tool?toolCardBackground:windowBackground);
   return reinterpret_cast<LRESULT>(tool?s->toolCardBrush:s->bg);
  }
- case WM_DRAWITEM:{auto* d=reinterpret_cast<DRAWITEMSTRUCT*>(lp);if(d->CtlID!=IDOK)break;bool hot=GetPropW(d->hwndItem,buttonHotProperty)!=nullptr;COLORREF color=(d->itemState&ODS_SELECTED)?RGB(220,125,40):hot?RGB(255,184,100):RGB(255,159,69);HBRUSH b=CreateSolidBrush(color);HPEN pen=CreatePen(PS_SOLID,1,hot?RGB(255,225,180):color);HGDIOBJ ob=SelectObject(d->hDC,b),op=SelectObject(d->hDC,pen);int radius=MulDiv(8,GetDpiForWindow(w),96);RoundRect(d->hDC,d->rcItem.left,d->rcItem.top,d->rcItem.right,d->rcItem.bottom,radius,radius);SelectObject(d->hDC,ob);SelectObject(d->hDC,op);DeleteObject(pen);DeleteObject(b);SetBkMode(d->hDC,TRANSPARENT);SetTextColor(d->hDC,RGB(18,20,24));wchar_t text[64]{};GetWindowTextW(d->hwndItem,text,64);DrawTextW(d->hDC,text,-1,&d->rcItem,DT_CENTER|DT_VCENTER|DT_SINGLELINE);if(d->itemState&ODS_FOCUS){RECT r=d->rcItem;InflateRect(&r,-4,-4);DrawFocusRect(d->hDC,&r);}return TRUE;}
+ case WM_DRAWITEM:{auto* d=reinterpret_cast<DRAWITEMSTRUCT*>(lp);if(d->CtlID!=IDOK)break;bool hot=GetPropW(d->hwndItem,buttonHotProperty)!=nullptr;COLORREF color=(d->itemState&ODS_SELECTED)?RGB(220,125,40):hot?RGB(255,184,100):RGB(255,159,69);HBRUSH b=CreateSolidBrush(color);HPEN pen=CreatePen(PS_SOLID,1,hot?RGB(255,225,180):color);HGDIOBJ ob=SelectObject(d->hDC,b),op=SelectObject(d->hDC,pen);int radius=MulDiv(8,GetDpiForWindow(w),96);RoundRect(d->hDC,d->rcItem.left,d->rcItem.top,d->rcItem.right,d->rcItem.bottom,radius,radius);SelectObject(d->hDC,ob);SelectObject(d->hDC,op);DeleteObject(pen);DeleteObject(b);SetBkMode(d->hDC,TRANSPARENT);SetTextColor(d->hDC,RGB(18,20,24));wchar_t text[64]{};GetWindowTextW(d->hwndItem,text,64);DrawTextW(d->hDC,text,-1,&d->rcItem,DT_CENTER|DT_VCENTER|DT_SINGLELINE);if(controlfocus::visible(*d))controlfocus::draw(d->hDC,d->rcItem,GetDpiForWindow(d->hwndItem),RGB(35,25,17));return TRUE;}
  case WM_COMMAND:if(LOWORD(wp)==IDOK||LOWORD(wp)==IDCANCEL){DestroyWindow(w);return 0;}break;
  case WM_CLOSE:DestroyWindow(w);return 0;
  case WM_DESTROY:

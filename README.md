@@ -24,7 +24,13 @@ If you work and play on the same PC, keep the match setup out of your workday. L
 
 1. **Open GameCompReady.** Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows. Install your games and their clients separately.
 2. **Save a profile.** Select one game and the voice chat and tools you want for that session. GameCompReady includes the required game platform where applicable. Save the profile so you can reuse it later.
-3. **Start your session.** Choose the profile and press **RUN**. For a FACEIT session, include **FACEIT** and **FACEIT Anti-Cheat**. If prompted, sign in to Anti-Cheat. The **Launch log** shows what's already running, what starts next and what needs your attention.
+3. **Start your session.** Choose the profile and press **RUN**. For a FACEIT session, include **FACEIT** and **FACEIT Anti-Cheat**. If prompted, sign in to Anti-Cheat. The **Launch Log** shows what's already running, what starts next and what needs your attention.
+
+### 💾 Saving and Backing Up Profiles
+
+The profile area flags unsaved changes. When closing the launcher or switching profiles, choose **Save**, **Discard** or **Cancel**. **RUN** saves the active profile before launching.
+
+In **Settings → Profiles**, use **Export all profiles** to create a JSON backup and **Import profiles** to add profiles from a backup. Existing profiles are preserved, and imported profiles with matching names receive a numbered suffix. See the [profile backup instructions](Native/Full/Guide.md#saving-and-backing-up-profiles).
 
 ### 🛡️ First launch on Windows
 
@@ -60,7 +66,7 @@ These games and clients are listed in GameCompReady. Their launch through GameCo
 - Ubisoft Connect
 - VALORANT (Riot Client required)
 
-## 🎨 Game Custom Colors in the next build
+## 🎨 Game Custom Colors
 
 **AMD Software: Adrenalin Edition must be installed.** Under **Display Options → Game Custom Colors**, set the color temperature, brightness, hue, contrast and saturation for an installed game. GameCompReady applies those values to your main display before launch. The Adrenalin window can stay closed. Use **Restore display** to restore the saved desktop colors.
 
@@ -79,7 +85,7 @@ Open the client that updates your game a little before you plan to play. If your
 
 When a new ZIP is available, close GameCompReady and extract the complete ZIP to update manually. Your profiles stay in your Windows user folder.
 
-**Planned:** Automatic installation of verified updates once code signing and the public release process are ready.
+**In-app updates are temporarily disabled.** The update check and automatic installation will return once the signed release process is ready.
 
 ## 🐛 Get help
 

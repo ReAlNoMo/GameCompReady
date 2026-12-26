@@ -11,7 +11,7 @@ The launcher starts selected applications and optionally one supported game per 
 **First launch on Windows.** Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
 1. Start `GameCompReady.exe`. Installed applications are detected on first launch. Select **Detect installed apps** to repeat the search later.
-2. Select a profile and check the applications to start. Selecting a game also selects its platform, such as Steam for CS2. The profile icons create, save and delete profiles. Use the save icon to keep your selection without pressing RUN. **Not installed** lists applications that the scan did not find.
+2. Select a profile and check the applications to start. Selecting a game also selects its platform, such as Steam for CS2. The profile icons create, save and delete profiles. Use the save icon to keep your selection without pressing RUN. **Not Installed** lists applications that the scan did not find.
 3. Use the **DE/EN** button to switch languages. Hover over an icon to see what it means. In **Settings**, choose the launcher monitor, starting position, Windows startup and whether to minimize to the taskbar or system tray. If the chosen monitor is unavailable, the main display is used as a fallback.
 4. **RUN** starts the selected FACEIT apps first, followed by desktop tools, voice apps and required game platforms. It recognizes applications already running. It then verifies the selected Anti-Cheat, applies the requested display mode if needed, and launches the game. When a game and FACEIT Anti-Cheat are selected, the launcher waits up to 30 seconds for the Anti-Cheat process, then checks for the accessible “LOGOUT” and “Connected” indicators. “LOGIN WITH FACEIT” keeps the launch paused. Open the Anti-Cheat window and sign in if necessary. Launch resumes when GameCompReady confirms the connection. Close the launcher window to cancel the wait. The launcher waits up to 180 seconds for the CS2 game window. The launch log shows status and errors.
 
@@ -21,15 +21,31 @@ In **Settings**, enable **Exit after successful launch** to close the launcher o
 
 ## Apply and restore the display mode
 
-To apply a supported resolution, check the box on that game's row under **Game resolutions**. Before launching the game, GameCompReady attempts to set the Windows main display to the detected resolution and a supported refresh rate. When the game and desktop use the same resolution, Windows can switch between them without an additional resolution change. The previous display mode and desktop icon positions are saved. When all displays already match the original topology, the launcher can archive the old backup and preserve current icon positions for the next launch. The launcher attempts to return displaced windows to secondary displays. Minimized and maximized windows are excluded. Use **Restore display** to restore the saved display. The desktop shortcut button creates **GCR** to open the launcher and **GCR Display Reset** to restore the display. If a name is taken, the launcher uses an available name. It attempts to place the links on the main display and reports when Explorer cannot confirm the position.
+**Display Options** shows the graphics adapter connected to the Windows main display, under its original resolution.
+
+To apply a supported resolution, check the box on that game's row under **Game Resolutions**. Before launching the game, GameCompReady attempts to set the Windows main display to the detected resolution and a supported refresh rate. When the game and desktop use the same resolution, Windows can switch between them without an additional resolution change. The previous display mode and desktop icon positions are saved. When all displays already match the original topology, the launcher can archive the old backup and preserve current icon positions for the next launch. The launcher attempts to return displaced windows to secondary displays. Minimized and maximized windows are excluded. Use **Restore display** to restore the saved display. The desktop shortcut button creates **GCR** to open the launcher and **GCR Display Reset** to restore the display. If a name is taken, the launcher uses an available name. It attempts to place the links on the main display and reports when Explorer cannot confirm the position.
 
 An ambiguous game configuration, unsupported mode, automatically arranged desktop icons or a changed monitor configuration may prevent the display change or restore. If the desktop items differ from the backup, GameCompReady refreshes the Explorer view once and compares the items again during the same reset. Icon positions are restored only if the full set matches. Read the status message and keep existing backup files if an error occurs. Use the previous PowerShell launcher to restore older PowerShell display snapshots.
+
+## Saving and Backing Up Profiles
+
+The profile area shows a reminder when changes are unsaved. On close or when switching profiles, choose **Save**, **Discard** or **Cancel**. **RUN** saves the active profile before launching. If saving fails, the changes stay in the launcher so you can retry. **Esc** and the dialog’s close button behave like **Cancel**.
+
+Use **Settings → Profiles → Export all profiles** to create a JSON copy of your profiles, including any current edits. The archive contains profile selections, display options and game colors. Windows paths and global launcher settings stay on the original PC. **Import profiles** adds profiles from that file without overwriting existing ones. Names that already exist receive a numbered suffix.
+
+## Game Custom Colors
+
+Under **Display Options → Game Custom Colors**, expand an installed game. Set color temperature, brightness, hue, contrast and saturation with the sliders or the number fields. Check the game to use those values for its next launch. Click **Save profile** to keep changes before switching profiles or closing the launcher. Pressing **RUN** also saves the current profile before launching.
+
+AMD Software: Adrenalin Edition must be installed to use Game Custom Colors. GameCompReady uses the AMD driver to apply game colors on the main display. Adrenalin can stay closed, and its **Custom Color** switch keeps its current setting. **(not supported)** means the installed AMD software, driver or display could not be verified.
+
+GameCompReady saves the desktop colors and the color temperature mode before applying any changes. **Restore display** or **GCR Display Reset** restores those values even if the resolution stayed the same. Keep the same monitor connected for the reset. A backup from an older version may briefly bring up Adrenalin to restore the saved **Custom Color** switch. If a reset fails, GameCompReady retains the color backup for another attempt.
 
 ## Diagnostics and bug reports
 
 Use **Settings → Diagnostics → Export diagnostics** to save a local JSON report. It can include Windows and driver versions, hardware, display topology, Windows security feature status, selected apps and error codes. See `events` and, when available, `persistentEvents` for launch and error records.
 
-Use **Settings → Diagnostics → Report a bug** to open the displayed URL in your default browser. Sign in with a GitHub account that has access to the repository and include only reviewed, relevant lines from **Launch log** or the JSON report. Remove personal information from the excerpt. Keep the complete JSON file on your PC.
+Use **Settings → Diagnostics → Report a bug** to open the displayed URL in your default browser. Sign in with a GitHub account that has access to the repository and include only reviewed, relevant lines from **Launch Log** or the JSON report. Remove personal information from the excerpt. Keep the complete JSON file on your PC.
 
 ## Profiles and local files
 
@@ -39,7 +55,7 @@ Profiles and native settings are stored in `%LOCALAPPDATA%\CS2-Initializer\Nativ
 
 Close GameCompReady, then use the complete ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. You can also extract it to a new folder and point your shortcuts there. Profiles and settings stay in your Windows user folder.
 
-**Planned feature:** Automatic installation of verified updates. The launcher can check public releases without signing in to GitHub. Installing an executable update requires a valid code signature and a publisher certificate that matches the one configured in the installed launcher.
+**In-app updates are temporarily disabled.** The planned update check will compare your installed version with the latest public GitHub release. Installing an executable update requires a valid code signature and a publisher certificate that matches the one configured in the installed launcher.
 
 ## Games and display
 

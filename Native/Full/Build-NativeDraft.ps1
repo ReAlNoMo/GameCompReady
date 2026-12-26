@@ -12,7 +12,7 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $Zig -PathType Leaf)) { throw 'Zig compiler not found.' }
 $Zig = (Resolve-Path -LiteralPath $Zig).Path
 $files = 'Main.cpp','Display.cpp','DisplayState.cpp','DisplayController.cpp','DesktopIcons.cpp','VideoMode.cpp','Programs.cpp','Profile.cpp','Gui.cpp','LogView.cpp','CheckboxStyle.cpp','SettingsDialog.cpp','Runner.cpp','Shortcuts.cpp','Diagnostics.cpp','Tray.cpp','Translation.cpp','WindowPlacement.cpp','LauncherGeometry.cpp','DisplayTopologyV4.cpp','TopologyV4Storage.cpp','TopologyV4Windows.cpp','TopologyV4Lifecycle.cpp','TopologyV4Guard.cpp','TopologyV4JournalLease.cpp','TopologyV4TransactionAdapter.cpp','TopologyV4Finalize.cpp','TopologyV4FinalMarker.cpp','TopologyV4FinalizeAdapter.cpp','TopologyV4Production.cpp','TopologyV4Plan.cpp','DisplayFlow.cpp'
-$files += 'GameResolution.cpp','InfoDialog.cpp','WindowSnapshot.cpp','FaceitReady.cpp','UiIcons.cpp','HoverTracking.cpp','Updates.cpp'
+$files += 'GameResolution.cpp','InfoDialog.cpp','WindowSnapshot.cpp','FaceitReady.cpp','UiIcons.cpp','HoverTracking.cpp','Updates.cpp','AmdGameColors.cpp','GameColorSession.cpp','ProfileSaveDialog.cpp'
 $testingFlags = @()
 if ($Testing) { $testingFlags += '-DCS2_NATIVE_TESTING' }
 $resource = Join-Path ([IO.Path]::GetTempPath()) ('CS2-native-' + [guid]::NewGuid().ToString('N') + '.res')

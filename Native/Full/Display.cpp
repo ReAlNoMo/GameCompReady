@@ -15,6 +15,16 @@ std::vector<MonitorInfo> monitors() {
     EnumDisplayMonitors(nullptr, nullptr, collect, reinterpret_cast<LPARAM>(&result));
     return result;
 }
+std::wstring primaryDisplayAdapterName() {
+    for (DWORD index=0;;++index) {
+        DISPLAY_DEVICEW adapter{};
+        adapter.cb=sizeof(adapter);
+        if (!EnumDisplayDevicesW(nullptr,index,&adapter,0)) return {};
+        constexpr DWORD required=DISPLAY_DEVICE_ATTACHED_TO_DESKTOP|DISPLAY_DEVICE_PRIMARY_DEVICE;
+        if ((adapter.StateFlags&required)==required && !(adapter.StateFlags&DISPLAY_DEVICE_MIRRORING_DRIVER))
+            return adapter.DeviceString;
+    }
+}
 bool currentPrimaryMode(DEVMODEW& mode, std::wstring& device) {
     for (const auto& monitor : monitors()) if (monitor.primary) {
         device = monitor.device; mode = {}; mode.dmSize = sizeof(mode);
