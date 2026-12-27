@@ -164,27 +164,67 @@ Dependencies systemDependencies() {
  return deps;
 }
 bool run(const std::vector<programs::App>& apps,const std::vector<std::wstring>& selected,const Callback& callback,const Options& options,const Dependencies& deps,const PrepareGame& prepareGame) {
- auto emit=[&](Status s,const std::wstring& id,const std::wstring& msg,unsigned long error=0){if(callback)callback({s,id,msg,error});};
+ auto cancelled=[&](){return deps.cancelled&&deps.cancelled();};
+ auto emit=[&](Status s,const std::wstring& id,const std::wstring& msg,unsigned long error=0){
+  if(callback&&!cancelled())callback({s,id,msg,error});
+ };
  auto selectedId=[&](const std::wstring& id){return std::find(selected.begin(),selected.end(),id)!=selected.end();};
  auto find=[&](const std::wstring& id)->const programs::App* { auto it=std::find_if(apps.begin(),apps.end(),[&](const programs::App& a){return a.id==id;});return it==apps.end()?nullptr:&*it; };
  auto applyGamePriority=[&](const programs::App& app) {
+  if(cancelled())return;
   unsigned long error=0;
   if(deps.setGamePriority && deps.setGamePriority(app,&error)){
    emit(Status::Success,app.id,L"High priority set");
-   if(deps.priorityTarget&&deps.schedulePriorityChecks){
+   if(!cancelled()&&deps.priorityTarget&&deps.schedulePriorityChecks){
     auto target=deps.priorityTarget();
-    if(target.verify)deps.schedulePriorityChecks(app.id,std::move(target));
+    if(!cancelled()&&target.verify)deps.schedulePriorityChecks(app.id,std::move(target));
    }
   }
   else emit(Status::Warning,app.id,L"Could not confirm high priority",error);
  };
+ if(cancelled())return false;
  if(!deps.running || !deps.start || !deps.sleep || !deps.gameWindowReady){emit(Status::Error,L"Runner",L"Missing runtime dependency");return false;}
  size_t gameCount=0; for(const auto& id:selected){const auto* app=find(id);if(app&&programs::isGame(*app))++gameCount;} if(gameCount>1){emit(Status::Error,L"Runner",L"Only one game can be selected per profile");return false;}
  const bool game=selectedId(L"CS2"); if(game && selectedId(L"Faceit") && !selectedId(L"AntiCheat")){emit(Status::Error,L"AntiCheat",L"FACEIT with CS2 requires Anti-Cheat");return false;}
  if(selectedId(L"AntiCheat")) { auto cs=find(L"CS2"), ac=find(L"AntiCheat"); if(cs && deps.running(*cs) && (!ac || !deps.running(*ac))) {emit(Status::Error,L"AntiCheat",L"CS2 is running and Anti-Cheat is not running; close CS2 before starting Anti-Cheat");return false;} }
  if(game && (!find(L"Steam") || !find(L"CS2") || !deps.fileExists || (!deps.running(*find(L"Steam")) && !deps.fileExists(find(L"Steam")->path)) || (!deps.running(*find(L"CS2")) && !deps.fileExists(find(L"CS2")->path)))){emit(Status::Error,L"CS2",L"Steam or CS2 is missing from inventory");return false;}
- auto waitFor=[&](const auto& probe,unsigned timeout){ unsigned elapsed=0, step=std::max(1u,options.pollMs); bool ready=probe(); while(!ready && elapsed<timeout){unsigned wait=std::min(step,timeout-elapsed);deps.sleep(wait);elapsed+=wait;ready=probe();} return ready; };
- bool failed=false; auto launch=[&](const programs::App& app)->bool {if(deps.running(app)){emit(Status::AlreadyRunning,app.id,L"Already running");return true;} unsigned long error=0; if(!deps.start(app,&error)){emit(Status::Error,app.id,L"Could not start",error);return false;} emit(Status::Started,app.id,L"Start requested"); if(app.id!=L"CS2" && app.id!=L"AntiCheat") { if(waitFor([&](){return deps.running(app);},options.appTimeoutMs))emit(Status::Success,app.id,L"Process detected"); else {emit(Status::Warning,app.id,L"Start requested, but process not confirmed");failed=true;} } return true;};
+ auto waitFor=[&](const auto& probe,unsigned timeout){
+  unsigned elapsed=0;
+  const unsigned step=std::max(1u,options.pollMs);
+  while(!cancelled()){
+   const bool ready=probe();
+   if(cancelled())return false;
+   if(ready||elapsed==timeout)return ready;
+   const unsigned wait=std::min(step,timeout-elapsed);
+   deps.sleep(wait);
+   elapsed+=wait;
+  }
+  return false;
+ };
+ bool failed=false;
+ auto launch=[&](const programs::App& app)->bool {
+  if(cancelled())return false;
+  if(deps.running(app)){
+   emit(Status::AlreadyRunning,app.id,L"Already running");
+   return !cancelled();
+  }
+  unsigned long error=0;
+  if(cancelled())return false;
+  if(!deps.start(app,&error)){
+   emit(Status::Error,app.id,L"Could not start",error);
+   return false;
+  }
+  emit(Status::Started,app.id,L"Start requested");
+  if(app.id!=L"CS2"&&app.id!=L"AntiCheat"){
+   if(waitFor([&](){return deps.running(app);},options.appTimeoutMs)){
+    emit(Status::Success,app.id,L"Process detected");
+   }else{
+    emit(Status::Warning,app.id,L"Start requested, but process not confirmed");
+    failed=true;
+   }
+  }
+  return !cancelled();
+ };
  auto launchSelected=[&](const std::wstring& id) {
   if(!selectedId(id))return;
   const auto* app=find(id);
@@ -194,17 +234,25 @@ bool run(const std::vector<programs::App>& apps,const std::vector<std::wstring>&
 
  // Prepare FACEIT, desktop tools and voice chat before starting game platforms.
  const std::vector<std::wstring> preparationOrder={L"Faceit",L"AntiCheat",L"DMT",L"ISLC",L"Discord",L"Dorion",L"Vesktop",L"TS3",L"TS6"};
- for(const auto& id:preparationOrder)launchSelected(id);
+ for(const auto& id:preparationOrder){
+  if(cancelled())return false;
+  launchSelected(id);
+ }
  for(const auto& id:selected) {
+  if(cancelled())return false;
   if(id==L"CS2" || id==L"Steam" || id==L"Riot" || id==L"Ubisoft" ||
      std::find(preparationOrder.begin(),preparationOrder.end(),id)!=preparationOrder.end())continue;
   const auto* app=find(id);
   if(!app || !programs::isGame(*app))launchSelected(id);
  }
+ if(cancelled())return false;
  if(game || selectedId(L"Steam")){ auto steam=find(L"Steam"); if(!steam || !launch(*steam)){emit(Status::Error,L"Steam",L"Steam unavailable");return false;} }
+ if(cancelled())return false;
  launchSelected(L"Riot");
+ if(cancelled())return false;
  launchSelected(L"Ubisoft");
  auto antiCheatReady = [&]() {
+  if(cancelled())return false;
   if(!selectedId(L"AntiCheat"))return true;
   const auto* ac=find(L"AntiCheat");
   if(!ac){emit(Status::Error,L"AntiCheat",L"Anti-Cheat unavailable");return false;}
@@ -214,20 +262,23 @@ bool run(const std::vector<programs::App>& apps,const std::vector<std::wstring>&
    return false;
   }
   emit(Status::Info,L"AntiCheat",L"Checking Anti-Cheat readiness");
-  if(!deps.confirmAntiCheatReady || !deps.confirmAntiCheatReady() || !deps.running(*ac)){
+  if(cancelled())return false;
+  if(!deps.confirmAntiCheatReady || !deps.confirmAntiCheatReady() || cancelled() || !deps.running(*ac)){
    emit(Status::Error,L"AntiCheat",L"Anti-Cheat readiness not confirmed; game not started");
    return false;
   }
   emit(Status::Success,L"AntiCheat",L"Anti-Cheat readiness confirmed");
-  return true;
+  return !cancelled();
  };
  // Non-CS2 games use their own launchers and confirm a process instead of a window.
  for(const auto& id:selected) {
+  if(cancelled())return false;
   const auto* app=find(id); if(!app || id==L"CS2" || !programs::isGame(*app))continue;
   bool alreadyRunning=deps.running(*app);
   if(!alreadyRunning && (!deps.fileExists || !deps.fileExists(app->path))){emit(Status::Error,id,L"Game is not installed or its executable is unavailable");failed=true;continue;}
   bool dependenciesReady=true;
   for(const auto& dependency:programs::dependencyIds(*app)){
+   if(cancelled())return false;
    const auto* launcher=find(dependency);
    if(!launcher || (!deps.running(*launcher) && (!deps.fileExists || !deps.fileExists(launcher->path)))){emit(Status::Error,id,L"Required launcher is not installed or unavailable");dependenciesReady=false;break;}
    if(!deps.running(*launcher) && !launch(*launcher)){dependenciesReady=false;break;}
@@ -236,7 +287,9 @@ bool run(const std::vector<programs::App>& apps,const std::vector<std::wstring>&
   if(!dependenciesReady){failed=true;continue;}
   if(!antiCheatReady())return false;
   alreadyRunning=deps.running(*app);
+  if(cancelled())return false;
   if(prepareGame && !prepareGame(alreadyRunning)){emit(Status::Error,id,L"Game preparation failed; game not started");failed=true;continue;}
+  if(cancelled())return false;
   if(alreadyRunning){emit(Status::AlreadyRunning,id,L"Already running");continue;}
   unsigned long error=0;if(!deps.start(*app,&error)){emit(Status::Error,id,L"Could not start game",error);failed=true;continue;}
   emit(Status::Started,id,L"Start requested");
@@ -247,6 +300,7 @@ bool run(const std::vector<programs::App>& apps,const std::vector<std::wstring>&
   }
   else{emit(Status::Warning,id,L"Game process not detected before timeout");failed=true;}
  }
+ if(cancelled())return false;
  if(game && options.waitForDiscordWindow && selectedId(L"Discord")) {
   if(!deps.discordWindowReady){emit(Status::Error,L"Discord",L"Discord window check unavailable; CS2 not started");return false;}
   emit(Status::Info,L"Discord",L"Waiting for Discord window");
@@ -254,10 +308,19 @@ bool run(const std::vector<programs::App>& apps,const std::vector<std::wstring>&
   emit(Status::Success,L"Discord",L"Discord window ready");
  }
  if(game && !antiCheatReady())return false;
- if(game && prepareGame && !prepareGame(deps.running(*find(L"CS2")))) { emit(Status::Error,L"CS2",L"Game preparation failed; CS2 not started"); return false; }
+ if(game && prepareGame){
+  const bool alreadyRunning=deps.running(*find(L"CS2"));
+  if(cancelled())return false;
+  if(!prepareGame(alreadyRunning)){
+   emit(Status::Error,L"CS2",L"Game preparation failed; CS2 not started");
+   return false;
+  }
+ }
+ if(cancelled())return false;
  if(game) {
   const auto* cs=find(L"CS2");
   const bool alreadyRunning=deps.running(*cs);
+  if(cancelled())return false;
   if(alreadyRunning)emit(Status::AlreadyRunning,cs->id,L"Already running");
   else {
    unsigned long error=0;
@@ -269,6 +332,6 @@ bool run(const std::vector<programs::App>& apps,const std::vector<std::wstring>&
   emit(Status::Success,cs->id,L"Game window ready");
   if(!alreadyRunning)applyGamePriority(*cs);
  }
- return !failed;
+ return !cancelled()&&!failed;
 }
 }

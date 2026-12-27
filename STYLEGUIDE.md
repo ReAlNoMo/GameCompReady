@@ -48,20 +48,23 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 - Use dark checkboxes with an orange checkmark. Visibly dim unavailable controls.
 - When Windows requests a keyboard focus cue, use a short solid line beneath the focused control. Keep the line readable on dark and orange buttons. Selection retains its existing checkmark or highlight.
 - Give icon buttons localized tooltips, visible hover and keyboard focus, and comfortable click targets. Use readable text for dependencies and status. Localize accessible names and tooltips.
-- Show a short localized save reminder under the profile controls and highlight the save icon while a profile has unsaved changes. Reserve this space so the content stays in place.
+- Highlight the save icon while a profile has unsaved changes and use the save prompt when leaving a modified profile.
 - Redraw only the affected area without unnecessary background erasure. Reuse controls and preserve their geometry when changing language or profile. Paint the main background together with its cards and borders. When scrolling a dialog, apply position changes together before repainting.
 - Write specific instructions and error messages. Clearly label destructive actions and preserve existing animations and profiles.
 
 ## Lists and game resolutions
 
-- Group the display cards under Display Options. Show the Windows main display’s graphics adapter below its original resolution.
+- Place the display cards under Original Settings. Use the same heading style as Apps. Show the Windows main display’s graphics adapter below its original resolution in a smaller bold font. Align the name with the original mode value and scale it horizontally to match the value’s text width.
 - Place Game Custom Colors below the game resolution card. Show the localized AMD Adrenalin or NVIDIA graphics driver requirement below the heading, and show only the controls available for the active display. Give each row the same gamepad icon and text alignment as the resolution list. Keep one game editor expanded at a time, synchronize sliders with numeric input, and keep unavailable games visible with disabled checkboxes and localized support labels.
 
 - Sort entries alphabetically within each group. Use orange semibold group headings and regular-weight app names, including for unavailable apps. A disabled checkbox must leave the app name readable.
 - Space the checkbox, category icon and app name consistently. Wrap long names as needed and measure row heights so text and borders fit. Avoid overlapping or clipping adjacent rows. Keep hover, selection and focus distinct.
 - Display game resolutions with a gamepad icon and the format `Game | Width × Height`. Hide the refresh rate in this list. When Windows rejects the mode on the main display, append `(not supported)` or `(nicht unterstützt)` and disable its checkbox. Clearly label missing resolutions and modes that cannot be checked.
+- Size the Game Resolutions card to its hint and measured rows, with a small inset below the final row.
+- Place Audio below Game Custom Colors inside Original Settings. Use the same border, padding and section heading style as Main Display. Show the original Windows multimedia output in the same 21-pixel bold style as the original resolution and label its saved or current state. Below it, show the localized instruction and dark circular radio buttons with an orange dot for a single session output, including an option to keep the current Windows default.
+- Give Original Settings and the launch log independent scroll areas. Scroll Audio with the other Original Settings cards. Show a scrollbar inside a card only when its content overflows. Keep the card widths fixed and route the mouse wheel to the card under the pointer. Leave the window margin and gaps clear.
 - Put missing apps in their own collapsible section inside the Apps scroll area. Scroll the app list inside its card, keep the heading and count visible and avoid moving the profile, display and launch-log areas when the list is expanded.
-- Use a default main window width of 1070 logical pixels, fitted to the monitor. Keep the profile and status areas fixed. Align the right edges of the display and log cards with the profile card, even when a panel has overflow. In narrow windows, stack the Apps and Display areas and handle any overflow inside each area. Allow resolution rows to wrap. The main window has no outer scrollbar.
+- Use a fixed 898-logical-pixel client width with a 410-pixel apps column and a 428-pixel right column. Wrap longer lines and keep the width stable when changing language or expanding the app list. Fit the window to the monitor and allow resizing vertically. Keep the profile and status areas fixed. During launch, show a labeled muted-red cancel button with a stop icon and a brighter hover state in the footer in place of RUN and the display and audio restore action. Align the right edges of the display and log cards with the profile card, even when a panel has overflow. In narrow windows, stack the Apps and Original Settings areas and handle any overflow inside each area. Allow resolution rows to wrap. The main window has no outer scrollbar.
 
 ## Dropdowns and dialogs
 

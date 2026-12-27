@@ -40,11 +40,21 @@ LRESULT CALLBACK checkboxProc(HWND button, UINT message, WPARAM wParam, LPARAM l
         bool hot=enabled && state->hovered;
         COLORREF fill = checked ? (enabled ? (hot ? RGB(255, 190, 110) : RGB(255, 159, 69)) : RGB(118, 79, 45)) : RGB(30, 33, 38);
         COLORREF border = hot ? RGB(255, 159, 69) : checked ? fill : (enabled ? RGB(118, 128, 141) : RGB(72, 79, 88));
-        HBRUSH brush = CreateSolidBrush(fill); HPEN pen = CreatePen(PS_SOLID, std::max(1, MulDiv(1, static_cast<int>(dpi), 96)), border);
+        const LONG_PTR type=GetWindowLongPtrW(button,GWL_STYLE)&BS_TYPEMASK;
+        const bool radio=type==BS_RADIOBUTTON||type==BS_AUTORADIOBUTTON;
+        HBRUSH brush = CreateSolidBrush(radio?RGB(30,33,38):fill); HPEN pen = CreatePen(PS_SOLID, std::max(1, MulDiv(1, static_cast<int>(dpi), 96)), border);
         HGDIOBJ oldBrush = SelectObject(dc, brush), oldPen = SelectObject(dc, pen);
-        RoundRect(dc, x, y, x + side, y + side, MulDiv(4, static_cast<int>(dpi), 96), MulDiv(4, static_cast<int>(dpi), 96));
+        if(radio)Ellipse(dc,x,y,x+side,y+side);
+        else RoundRect(dc,x,y,x+side,y+side,MulDiv(4,static_cast<int>(dpi),96),MulDiv(4,static_cast<int>(dpi),96));
         SelectObject(dc, oldBrush); SelectObject(dc, oldPen); DeleteObject(brush); DeleteObject(pen);
-        if (checked && side > 4) {
+        if(radio&&checked&&side>4){
+            const int inset=side/4;
+            brush=CreateSolidBrush(fill);
+            oldBrush=SelectObject(dc,brush);
+            oldPen=SelectObject(dc,GetStockObject(NULL_PEN));
+            Ellipse(dc,x+inset,y+inset,x+side-inset,y+side-inset);
+            SelectObject(dc,oldBrush); SelectObject(dc,oldPen); DeleteObject(brush);
+        }else if(checked&&side>4){
             const RECT mark{x,y,x+side,y+side};
             uiicons::draw(dc,mark,dpi,uiicons::Icon::Check,enabled?RGB(29,30,32):RGB(62,53,46),14);
         }

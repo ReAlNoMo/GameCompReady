@@ -18,17 +18,17 @@ Wenn du am selben PC arbeitest und spielst, brauchst du die Programme für deine
 
 - **Mit einem Klick für die Spielsitzung bereit.** Sobald dein Profil eingerichtet ist, klickst du auf **RUN**. Während deine Clients, der Sprachchat und das Spiel starten, kannst du dir etwas zu trinken oder einen Snack holen. Falls FACEIT Anti-Cheat eine Anmeldung verlangt, melde dich zuerst an. GameCompReady wartet auf die Verbindung und setzt den Start danach fort.
 - **Ein schlanker Launcher.** GameCompReady läuft als native Windows-App. Nach dem Start kann sich der Launcher in die Taskleiste oder den Infobereich minimieren oder sich nach seinen Nachprüfungen beenden. Spiel, Sprachchat und Werkzeuge können eigenständig weiterlaufen.
-- **Flüssiger zwischen Spiel und Desktop wechseln.** Wenn du mit einer anderen Auflösung spielst, kann GameCompReady den Windows-Hauptmonitor vor dem Start auf diese Auflösung einstellen, sofern Windows den Modus unterstützt. Stimmen Spiel- und Desktop-Auflösung überein, entfällt beim Wechsel ein zusätzlicher Auflösungswechsel. Mit **Anzeige zurücksetzen** stellst du den gesicherten Anzeigezustand wieder her.
+- **Flüssiger zwischen Spiel und Desktop wechseln.** Wenn du mit einer anderen Auflösung spielst, kann GameCompReady den Windows-Hauptmonitor vor dem Start auf diese Auflösung einstellen, sofern Windows den Modus unterstützt. Stimmen Spiel- und Desktop-Auflösung überein, entfällt beim Wechsel ein zusätzlicher Auflösungswechsel. Mit **Originaleinstellungen wiederherstellen** stellst du die gesicherte Anzeige, die Desktop-Farben und den Windows-Audioausgang wieder her. Unter **Originaleinstellungen → Audio** steht der ursprüngliche Windows-Wiedergabeausgang in Fettschrift. Darunter kannst du den Ausgang für die Spielsitzung wählen. [Audioausgang wählen und wiederherstellen](Native/Full/Anleitung.md#audioausgang-auswählen)
 
 ## 🚀 Erste Schritte
 
 1. **GameCompReady öffnen.** Lade das ZIP von [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) herunter, sobald ein Release verfügbar ist. Entpacke das vollständige Archiv und öffne `GameCompReady.exe` unter 64-Bit-Windows. Installiere Spiele und zugehörige Clients separat.
 2. **Ein Profil speichern.** Wähle ein Spiel sowie den Sprachchat und die Werkzeuge, die du für die Sitzung brauchst. GameCompReady wählt bei Bedarf die zugehörige Spieleplattform mit aus. Speichere das Profil für deine nächsten Sitzungen.
-3. **Die Spielsitzung starten.** Wähle dein Profil und klicke auf **RUN**. Nimm für eine FACEIT-Sitzung **FACEIT** und **FACEIT Anti-Cheat** ins Profil auf. Melde dich bei Bedarf im Anti-Cheat an. Im **Startprotokoll** siehst du, was bereits läuft, was als Nächstes startet und wo deine Hilfe gefragt ist.
+3. **Die Spielsitzung starten.** Wähle dein Profil und klicke auf **RUN**. Nimm für eine FACEIT-Sitzung **FACEIT** und **FACEIT Anti-Cheat** ins Profil auf. Melde dich bei Bedarf im Anti-Cheat an. Im **Startprotokoll** siehst du, was bereits läuft und wo deine Hilfe gefragt ist. Mit **Start abbrechen** stoppst du die übrigen Schritte. GameCompReady versucht, die betroffenen Einstellungen wiederherzustellen.
 
 ### 💾 Profile speichern und sichern
 
-Im Profilbereich erscheint ein Hinweis auf ungespeicherte Änderungen. Beim Schließen oder Profilwechsel kannst du **Speichern**, **Verwerfen** oder **Abbrechen** wählen. **RUN** speichert das aktive Profil vor dem Start.
+Bei ungespeicherten Profiländerungen ist das Speichern-Symbol hervorgehoben. Beim Schließen oder Profilwechsel kannst du **Speichern**, **Verwerfen** oder **Abbrechen** wählen. **RUN** speichert das aktive Profil vor dem Start.
 
 Unter **Einstellungen → Profile** erstellst du mit **Alle Profile exportieren** eine JSON-Sicherung. Mit **Profile importieren** fügst du Profile aus einer Sicherung hinzu. Vorhandene Profile bleiben erhalten. Bei gleichen Namen erhalten die importierten Profile einen nummerierten Zusatz. Mehr dazu in der [Anleitung zur Profilsicherung](Native/Full/Anleitung.md#profile-speichern-und-sichern).
 
@@ -37,6 +37,8 @@ Unter **Einstellungen → Profile** erstellst du mit **Alle Profile exportieren*
 Die Codesignierung ist in Arbeit. Wenn dein ZIP vom offiziellen Projekt stammt und SmartScreen lediglich vor einer unbekannten App warnt, klicke auf **Weitere Informationen → Trotzdem ausführen**, sofern Windows die Option anbietet. Brich ab, wenn Windows Schadsoftware meldet oder dein Gerät den Start blockiert. [Microsoft-Anleitung zu SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
 ## 🖼️ Oberfläche und Startprotokoll
+
+Die Screenshots zeigen eine frühere Version der Oberfläche.
 
 **GameCompReady vor einer Spielsitzung.** Das FACEIT-Profil bündelt Spiel, Sprachchat, Windows-Werkzeuge und die optionale Spielauflösung.
 
@@ -68,7 +70,7 @@ GameCompReady führt diese Spiele und Clients im Katalog. Ob der Start über Gam
 
 ## 🎨 Benutzerdefinierte Spielfarben
 
-Unter **Anzeigeoptionen → Benutzerdefinierte Spielfarben** legst du die Farbwerte für ein installiertes Spiel fest. GameCompReady wendet sie vor dem Spielstart am Windows-Hauptmonitor an. **Anzeige zurücksetzen** stellt die gespeicherten Desktop-Farben wieder her.
+Unter **Originaleinstellungen → Benutzerdefinierte Spielfarben** legst du die Farbwerte für ein installiertes Spiel fest. GameCompReady wendet sie vor dem Spielstart am Windows-Hauptmonitor an. **Originaleinstellungen wiederherstellen** stellt die gespeicherten Desktop-Farben wieder her.
 
 - **AMD Adrenalin Edition** unterstützt Farbtemperatur, Helligkeit, Farbton, Kontrast und Sättigung.
 - **NVIDIA-Grafiktreiber (experimentell)** können **Digital Vibrance** und **Farbton** am Hauptmonitor bereitstellen. HDR und Windows Advanced Color müssen dafür ausgeschaltet sein. **Der Livetest auf NVIDIA-Hardware steht noch aus.** Er soll die sichtbare Wirkung und die Wiederherstellung der Ausgangswerte prüfen. [NVIDIA-Testschritte](Native/Full/Anleitung.md#nvidia-spielfarben-testen)

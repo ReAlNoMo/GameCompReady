@@ -13,6 +13,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <utility>
 #include <memory>
 #include <map>
 #include <vector>
@@ -65,13 +66,13 @@ std::wstring runningGameId;
 std::map<std::wstring, runner::Status> appResults;
 bool settingsReadable = true;
 bool runInProgress = false;
-std::atomic<bool> faceitWaiting{false}, faceitCancel{false};
+std::atomic<bool> launchCancel{false};
 bool scanInProgress = false;
 bool pendingRestore = false;
 bool gameWindowReady = false;
 bool gameHeadingShown = false;
 bool newDisplayApplied = false, gameStartRejected = false;
-bool newColorsApplied=false,runningResolution=false;
+bool newColorsApplied=false,newAudioApplied=false,runningResolution=false;
 std::optional<amdgamecolors::Values> runningColors;
 gamecolors::Vendor colorVendor=gamecolors::Vendor::None, runningColorVendor=gamecolors::Vendor::None;
 bool simulatedRun = false;
@@ -252,8 +253,8 @@ bool applyGameColors(){
         return true;
     }
     const auto message=result==Result::PendingRestore||result==Result::RollbackFailed
-        ?colorText(L"Vorherige Spielfarben zuerst über Anzeige zurücksetzen wiederherstellen.",
-                   L"Use Restore display to recover the previous colors first.")
+        ?colorText(L"Stelle zuerst die vorherigen Spielfarben über Originaleinstellungen wiederherstellen wieder her.",
+                   L"Use Restore Original Settings to recover the previous colors first.")
         :colorText(L"Spielfarben konnten nicht sicher angewendet werden. Der Grafiktreiber oder der Hauptmonitor war nicht erreichbar.",
                    L"Game colors could not be applied safely. The graphics driver or the main display was unavailable.");
     view.log(message,logview::Kind::Error);
@@ -331,6 +332,7 @@ void loadPrograms() {
 void startScan(HWND window) {
     if (scanInProgress || runInProgress) return;
     scanInProgress = true;
+    view.setAudioEditingEnabled(false);
     view.setColorEditingEnabled(false);
     for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language}) EnableWindow(GetDlgItem(window, id), FALSE);
     view.setAppEditingEnabled(false);
@@ -458,7 +460,8 @@ void refreshResolutionView(const profiles::Profile& profile){
     view.setResolution(L"", original, originalSaved);
     refreshColors(profile);
 }
-void captureResolutionSelection(profiles::Profile& profile){
+void captureProfileOptions(profiles::Profile& profile){
+    profile.audioOutput=view.selectedAudioOutput();
     auto& savedColors=colorVendor==gamecolors::Vendor::NVIDIA?profile.nvidiaGameColors:profile.gameColors;
     for(const auto& color:view.gameColors())if(color.selectable)
         savedColors[color.id]={color.checked,color.values};
@@ -480,6 +483,21 @@ void selectActiveProfileInView() {
 void refreshLanguage() {
     view.setLanguage(settings.language == L"en");
     if (const auto* profile = visibleProfile()) refreshResolutionView(*profile);
+}
+
+std::wstring audioSnapshotPath(){
+    const auto path=profiles::path();
+    return path.substr(0,path.find_last_of(L"\\/"))+L"\\NativePlaybackBeforeGaming.bin";
+}
+
+void refreshAudioView(const std::wstring& selected){
+    gameaudio::Inventory audio;
+    long error=0;
+    const bool enumerated=gameaudio::enumerate(audio,error);
+    auto original=gameaudio::originalOutput(audio,audioSnapshotPath());
+    if(!enumerated&&original.source==gameaudio::OutputSource::Current)
+        original.source=gameaudio::OutputSource::Unknown;
+    view.setAudioOutputs(audio.endpoints,selected,std::move(original));
 }
 
 void refreshView() {
@@ -504,6 +522,7 @@ void refreshView() {
     view.setApps(items);
     view.setApplyResolution(profile->applyResolution);
     refreshResolutionView(*profile);
+    refreshAudioView(profile->audioOutput);
 }
 
 void captureSelection(profiles::Profile& profile) {
@@ -528,7 +547,7 @@ void captureSelection(profiles::Profile& profile) {
         }
     }
     profile.apps=std::move(chosen);
-    captureResolutionSelection(profile);
+    captureProfileOptions(profile);
     for(const auto& app:apps)if(std::find(profile.apps.begin(),profile.apps.end(),app.id)!=profile.apps.end())
         for(const auto& id:programs::dependencyIds(app))
             if(std::find(profile.apps.begin(),profile.apps.end(),id)==profile.apps.end())profile.apps.push_back(id);
@@ -541,7 +560,7 @@ void recordProfileEdit(bool appsChanged=false) {
         view.setProfileUnsaved(true);
     }
     if (appsChanged) captureSelection(*profileDraft);
-    else captureResolutionSelection(*profileDraft);
+    else captureProfileOptions(*profileDraft);
 }
 
 void clearProfileDraft() {
@@ -680,6 +699,20 @@ bool prepareDisplayForGame(bool alreadyRunning,bool reconcile=true) {
     return true;
 }
 
+int manualWindowHeight=0;
+
+int fixedWindowWidth(HWND window,HMONITOR monitor){
+    const UINT dpi=GetDpiForWindow(window);
+    const int scale=dpi?dpi:96;
+    RECT frame{0,0,MulDiv(geometry::defaultLogicalWidth,scale,96),0};
+    AdjustWindowRectExForDpi(&frame,static_cast<DWORD>(GetWindowLongPtrW(window,GWL_STYLE)),
+                           FALSE,static_cast<DWORD>(GetWindowLongPtrW(window,GWL_EXSTYLE)),scale);
+    MONITORINFO info{};
+    info.cbSize=sizeof(info);
+    const int width=frame.right-frame.left;
+    return GetMonitorInfoW(monitor,&info)?std::min<int>(width,info.rcWork.right-info.rcWork.left):width;
+}
+
 // Position against the monitor work area so the taskbar remains accessible.
 void fitToMonitor(HWND window, HMONITOR monitor) {
     MONITORINFO info{};
@@ -688,9 +721,18 @@ void fitToMonitor(HWND window, HMONITOR monitor) {
     UINT dpi = GetDpiForWindow(window);
     bool right = settings.corner == L"TopRight" || settings.corner == L"BottomRight";
     geometry::Monitor target{L"", info.rcWork, (info.dwFlags & MONITORINFOF_PRIMARY) != 0, dpi};
-    RECT bounds = geometry::calculate(target, right);
+    const int width=fixedWindowWidth(window,monitor);
+    RECT bounds=geometry::calculate(target,right,0);
+    if(right)bounds.left=bounds.right-width;
+    else bounds.right=bounds.left+width;
+    if(manualWindowHeight)bounds.bottom=std::min(bounds.bottom,bounds.top+MulDiv(manualWindowHeight,dpi,96));
     RECT current{};
-    if (GetWindowRect(window, &current) && EqualRect(&current, &bounds)) return;
+    if (GetWindowRect(window, &current) && EqualRect(&current, &bounds)){
+        RECT client{};
+        GetClientRect(window,&client);
+        view.layout(client.right,client.bottom);
+        return;
+    }
     SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
                  SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -903,6 +945,93 @@ void handlePriorityTimer(HWND window) {
     }
 }
 
+enum class DisplayRestore { None, Restored, Failed };
+DisplayRestore restoreSavedDisplay() {
+    auto paths = displayPaths();
+    lastDisplayError = 0;
+    auto v4 = displayPathsV4();
+    displayflow::Ops flowOps;
+    flowOps.pending = [&v4](DWORD& error){ return inspectV4(v4, error); };
+    flowOps.recover = [&v4](){ return topologyv4::productionRecover(v4); };
+    flowOps.reset = [&v4](){ return topologyv4::productionReset(v4); };
+    auto windowPositions = launcher::captureSecondaryWindowPositions();
+    auto flow = displayflow::restore(flowOps);
+    launcher::WindowRestoreResult windowsRestored{};
+    if(flow.outcome==displayflow::Outcome::Restored||flow.outcome==displayflow::Outcome::RecoveryCompleted)
+        windowsRestored=launcher::restoreSecondaryWindowPositions(windowPositions);
+    if (windowsRestored.failed) view.log(settings.language == L"en" ? L"Some secondary-monitor windows could not be restored." : L"Einige Fenster auf Nebenmonitoren konnten nicht zurückgesetzt werden.", logview::Kind::Warning);
+    if (flow.outcome != displayflow::Outcome::LegacyNeeded) {
+        if (flow.outcome == displayflow::Outcome::Restored) {
+            recordDiagnostic({L"Display", L"Display restore succeeded", 0});
+            displayStatus(L"Anzeige und Desktoppositionen wiederhergestellt.", L"Display and desktop icon positions restored.");
+        } else if (flow.outcome == displayflow::Outcome::RecoveryCompleted) {
+            displayStatus(L"Der Anzeigesicherungszustand wurde bereinigt.", L"The display backup state was cleaned up.");
+        } else {
+            recordDiagnostic({L"Display", L"Display restore failed", flow.error});
+            if (flow.outcome == displayflow::Outcome::InspectionFailed) displayStatus(L"Sicherungsdateien nicht lesbar; Wiederherstellung blockiert.", L"Backup files are inaccessible; restore is blocked.");
+            else reportV4Failure(flow.details, flow.details.guard == topologyv4::GuardStatus::Ready && (flow.details.lifecycle == topologyv4::LifecycleResult::PendingFinalization || flow.details.lifecycle == topologyv4::LifecycleResult::RestoredSnapshotsRetained));
+        }
+        return flow.outcome==displayflow::Outcome::Restored||flow.outcome==displayflow::Outcome::RecoveryCompleted
+            ?DisplayRestore::Restored:DisplayRestore::Failed;
+    }
+    topologyv4::SessionGuard legacyGuard(v4.mutex, {v4.snapshot,v4.icons,v4.journal,v4.marker});
+    if (legacyGuard.status() != topologyv4::GuardStatus::Ready) {
+        topologyv4::ProductionResult blocked; blocked.guard=legacyGuard.status();
+        recordDiagnostic({L"Display", L"Display restore failed", 0}); reportV4Failure(blocked, false); return DisplayRestore::Failed;
+    }
+    auto legacyWindowPositions = launcher::captureSecondaryWindowPositions();
+    auto result = launcher::restoreDisplaySession(paths, displayOperations(paths, 0, 0, 0));
+    launcher::WindowRestoreResult legacyWindowsRestored{};
+    if(result==launcher::DisplayControllerStatus::Restored||result==launcher::DisplayControllerStatus::RestoreIconsFailed)
+        legacyWindowsRestored=launcher::restoreSecondaryWindowPositions(legacyWindowPositions);
+    if (legacyWindowsRestored.failed) view.log(settings.language == L"en" ? L"Some secondary-monitor windows could not be restored." : L"Einige Fenster auf Nebenmonitoren konnten nicht zurückgesetzt werden.", logview::Kind::Warning);
+    if (result == launcher::DisplayControllerStatus::Restored)
+        recordDiagnostic({L"Display", L"Display restore succeeded", 0});
+    else if (result != launcher::DisplayControllerStatus::NothingSaved)
+        recordDiagnostic({L"Display", L"Display restore failed", lastDisplayError});
+    if (result == launcher::DisplayControllerStatus::Restored) {
+        showStatus(L"Anzeige und Desktoppositionen wiederhergestellt.");
+        return DisplayRestore::Restored;
+    }
+    else if (result == launcher::DisplayControllerStatus::NothingSaved) {
+        showStatus(L"Keine native Anzeigesicherung vorhanden.");
+        return DisplayRestore::None;
+    }
+    else if (result == launcher::DisplayControllerStatus::LegacyConflict) showStatus(L"Vorherige PowerShell-Sicherung vorhanden: Bitte zuerst dort die Anzeige zurücksetzen.");
+    else if (result == launcher::DisplayControllerStatus::RestoreIconsFailed) showStatus(L"Anzeigemodus wiederhergestellt; Icon-Sicherung bleibt für einen erneuten Versuch erhalten.");
+    else if (result == launcher::DisplayControllerStatus::IncompleteSnapshot) showStatus(L"Die Anzeigesicherung ist unvollständig; bitte den aktuellen Modus und die verbleibenden Sicherungen prüfen.");
+    else showStatus(L"Wiederherstellung unvollständig; vorhandene Sicherungen bleiben erhalten.");
+    return DisplayRestore::Failed;
+}
+
+bool restoreLaunchSettings(bool display,bool colors,bool audio){
+    const auto displayResult=display?restoreSavedDisplay():DisplayRestore::None;
+    const auto colorResult=colors?restoreGameColors():gamecolors::RestoreResult::NothingSaved;
+    long error=0;
+    const auto audioResult=audio?gameaudio::restoreOutput(audioSnapshotPath(),error):gameaudio::RestoreResult::None;
+    if(audioResult==gameaudio::RestoreResult::Restored)
+        view.log(colorText(L"Vorheriger Windows-Audioausgang wiederhergestellt.",L"Previous Windows playback restored."),logview::Kind::Success);
+    else if(audioResult==gameaudio::RestoreResult::Failed){
+        view.log(colorText(L"Audio konnte nicht zurückgesetzt werden. Prüfe, ob die früheren Audiogeräte angeschlossen sind. Die Sicherung bleibt erhalten.",
+                           L"Audio reset failed. Check that the previous audio devices are connected. The backup was retained.")
+                 +L" ("+std::to_wstring(error)+L")",logview::Kind::Error);
+    }
+    if(colorResult==gamecolors::RestoreResult::Failed||audioResult==gameaudio::RestoreResult::Failed){
+        view.status(colorText(L"Reset unvollständig. Details stehen im Protokoll.",L"Reset incomplete. See the launch log."));
+        return false;
+    }
+    if(displayResult==DisplayRestore::Failed)return false;
+    if(colorResult==gamecolors::RestoreResult::Restored||audioResult==gameaudio::RestoreResult::Restored)
+        view.status(colorText(L"Gesicherte Einstellungen wiederhergestellt.",L"Saved settings restored."));
+    return true;
+}
+
+void requestLaunchCancel(HWND window){
+    if(launchCancel.exchange(true))return;
+    EnableWindow(GetDlgItem(window,gui::CancelLaunch),FALSE);
+    view.status(colorText(L"Start wird abgebrochen …",L"Cancelling launch …"));
+}
+
 LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     if (message == taskbarCreatedMessage && trayVisible) {
         if (!tray::add(window, launcherIcon, L"GameCompReady")) { trayVisible = false; ShowWindow(window, SW_SHOWMINIMIZED); }
@@ -932,6 +1061,9 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         }
         fitToMonitor(window, preferredMonitor());
         return 0;
+    case WM_ACTIVATEAPP:
+        if(wParam&&visibleProfile())refreshAudioView(view.selectedAudioOutput());
+        break;
     case WM_SIZE:
         if (wParam == SIZE_MINIMIZED && runInProgress) { ShowWindow(window, SW_RESTORE); return 0; }
         if (wParam == SIZE_MINIMIZED && settings.minimize == L"Tray") {
@@ -958,6 +1090,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
     case scanDoneMessage: {
         std::unique_ptr<ScanResult> result(reinterpret_cast<ScanResult*>(lParam));
         scanInProgress = false;
+        view.setAudioEditingEnabled(true);
         view.setColorEditingEnabled(true);
         std::wstring error;
         bool ok = false;
@@ -977,6 +1110,11 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         }
         break;
     case WM_COMMAND:
+        if(lParam&&LOWORD(wParam)>=gui::AudioFirst&&HIWORD(wParam)==BN_CLICKED
+           &&view.selectAudioControl(reinterpret_cast<HWND>(lParam))){
+            if(!runInProgress&&!scanInProgress)recordProfileEdit();
+            return 0;
+        }
         if(lParam&&LOWORD(wParam)>=gui::ColorCheckFirst&&!runInProgress&&!scanInProgress){
             const auto before=view.gameColors();
             if(view.handleColorCommand(wParam,lParam)){
@@ -1113,13 +1251,35 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
                 long placement=0;if(!launcher::placeShortcutOnPrimary(choice.name,path,placement)){view.log(settings.language==L"en"?L"Shortcut created, but its position on the primary display could not be confirmed.":L"Verknüpfung erstellt, aber ihre Position auf dem Hauptmonitor konnte nicht bestätigt werden.",logview::Kind::Warning);return false;}return true;
             };
             const bool mainCreated=createLink(L"GCR",L"");
-            const bool resetCreated=createLink(L"GCR Display Reset",L"--restore-display");
+            const std::wstring resetName=L"GCR Restore Original Settings";
+            const auto resetFile=resetName+L".lnk";
+            const auto resetKey=launcher::foldShortcutName(resetFile);
+            bool renamed=false;
+            if(!privateNames.count(resetKey)&&!sharedNames.count(resetKey)){
+                for(const auto* name:{L"GCR Reset Display & Audio.lnk",L"GCR Display Reset.lnk"}){
+                    const auto old=desktop+L"\\"+name;
+                    long error=0;
+                    if(launcher::shortcutMatches(old,target,L"--restore-display",directory,error)
+                       &&MoveFileExW(old.c_str(),(desktop+L"\\"+resetFile).c_str(),MOVEFILE_WRITE_THROUGH)){
+                        renamed=true;
+                        break;
+                    }
+                }
+            }
+            const bool resetCreated=renamed||createLink(resetName,L"--restore-display");
             if(mainCreated&&resetCreated)showStatus(settings.language==L"en"?L"Desktop shortcuts ready on the primary monitor.":L"Desktop-Verknüpfungen auf dem Hauptmonitor bereit.");
             else showStatus(settings.language==L"en"?L"A shortcut or its position could not be confirmed.":L"Eine Verknüpfung oder ihre Position konnte nicht bestätigt werden.");
             return 0;
         }
         if (LOWORD(wParam) == gui::Diagnostics) { infodialog::show(window, settings.language == L"en", apps); return 0; }
-        if (LOWORD(wParam) == gui::MissingToggle) { view.toggleMissing(); return 0; }
+        if (LOWORD(wParam) == gui::MissingToggle) {
+            view.toggleMissing();
+            return 0;
+        }
+        if (LOWORD(wParam) == gui::CancelLaunch && HIWORD(wParam)==BN_CLICKED){
+            if(runInProgress)requestLaunchCancel(window);
+            return 0;
+        }
         if (LOWORD(wParam) == gui::Restore) {
             if (runInProgress) return 0;
 #ifdef CS2_NATIVE_TESTING
@@ -1131,60 +1291,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
                 return 0;
             }
 #endif
-            auto paths = displayPaths();
-            lastDisplayError = 0;
-            auto v4 = displayPathsV4();
-            displayflow::Ops flowOps;
-            flowOps.pending = [&v4](DWORD& error){ return inspectV4(v4, error); };
-            flowOps.recover = [&v4](){ return topologyv4::productionRecover(v4); };
-            flowOps.reset = [&v4](){ return topologyv4::productionReset(v4); };
-            auto windowPositions = launcher::captureSecondaryWindowPositions();
-            auto flow = displayflow::restore(flowOps);
-            launcher::WindowRestoreResult windowsRestored{};
-            if(flow.outcome==displayflow::Outcome::Restored||flow.outcome==displayflow::Outcome::RecoveryCompleted)
-                windowsRestored=launcher::restoreSecondaryWindowPositions(windowPositions);
-            if (windowsRestored.failed) view.log(settings.language == L"en" ? L"Some secondary-monitor windows could not be restored." : L"Einige Fenster auf Nebenmonitoren konnten nicht zurückgesetzt werden.", logview::Kind::Warning);
-            if (flow.outcome != displayflow::Outcome::LegacyNeeded) {
-                if (flow.outcome == displayflow::Outcome::Restored) {
-                    recordDiagnostic({L"Display", L"Display restore succeeded", 0});
-                    displayStatus(L"Anzeige und Desktoppositionen wiederhergestellt.", L"Display and desktop icon positions restored.");
-                } else if (flow.outcome == displayflow::Outcome::RecoveryCompleted) {
-                    displayStatus(L"Der Anzeigesicherungszustand wurde bereinigt.", L"The display backup state was cleaned up.");
-                } else {
-                    recordDiagnostic({L"Display", L"Display restore failed", flow.error});
-                    if (flow.outcome == displayflow::Outcome::InspectionFailed) displayStatus(L"Sicherungsdateien nicht lesbar; Wiederherstellung blockiert.", L"Backup files are inaccessible; restore is blocked.");
-                    else reportV4Failure(flow.details, flow.details.guard == topologyv4::GuardStatus::Ready && (flow.details.lifecycle == topologyv4::LifecycleResult::PendingFinalization || flow.details.lifecycle == topologyv4::LifecycleResult::RestoredSnapshotsRetained));
-                }
-                if(restoreGameColors()==gamecolors::RestoreResult::Failed)view.status(colorText(L"Anzeige-Reset unvollständig. Farbsicherung vorhanden.",L"Display reset incomplete. Color backup retained."));
-                refreshView(); return 0;
-            }
-            topologyv4::SessionGuard legacyGuard(v4.mutex, {v4.snapshot,v4.icons,v4.journal,v4.marker});
-            if (legacyGuard.status() != topologyv4::GuardStatus::Ready) {
-                topologyv4::ProductionResult blocked; blocked.guard=legacyGuard.status();
-                recordDiagnostic({L"Display", L"Display restore failed", 0}); reportV4Failure(blocked, false); restoreGameColors(); refreshView(); return 0;
-            }
-            auto legacyWindowPositions = launcher::captureSecondaryWindowPositions();
-            auto result = launcher::restoreDisplaySession(paths, displayOperations(paths, 0, 0, 0));
-            launcher::WindowRestoreResult legacyWindowsRestored{};
-            if(result==launcher::DisplayControllerStatus::Restored||result==launcher::DisplayControllerStatus::RestoreIconsFailed)
-                legacyWindowsRestored=launcher::restoreSecondaryWindowPositions(legacyWindowPositions);
-            if (legacyWindowsRestored.failed) view.log(settings.language == L"en" ? L"Some secondary-monitor windows could not be restored." : L"Einige Fenster auf Nebenmonitoren konnten nicht zurückgesetzt werden.", logview::Kind::Warning);
-            if (result == launcher::DisplayControllerStatus::Restored)
-                recordDiagnostic({L"Display", L"Display restore succeeded", 0});
-            else if (result != launcher::DisplayControllerStatus::NothingSaved)
-                recordDiagnostic({L"Display", L"Display restore failed", lastDisplayError});
-            const auto colors=restoreGameColors();
-            if (result == launcher::DisplayControllerStatus::Restored) showStatus(L"Anzeige und Desktoppositionen wiederhergestellt.");
-            else if (result == launcher::DisplayControllerStatus::NothingSaved) {
-                if(colors==gamecolors::RestoreResult::Restored)view.status(colorText(L"Spielfarben zurückgesetzt.",L"Game colors restored."));
-                else if(colors==gamecolors::RestoreResult::Failed)view.status(colorText(L"Farb-Reset fehlgeschlagen. Sicherung vorhanden.",L"Color reset failed. Backup retained."));
-                else showStatus(L"Keine native Anzeigesicherung vorhanden.");
-            }
-            else if (result == launcher::DisplayControllerStatus::LegacyConflict) showStatus(L"Vorherige PowerShell-Sicherung vorhanden: Bitte zuerst dort die Anzeige zurücksetzen.");
-            else if (result == launcher::DisplayControllerStatus::RestoreIconsFailed) showStatus(L"Anzeigemodus wiederhergestellt; Icon-Sicherung bleibt für einen erneuten Versuch erhalten.");
-            else if (result == launcher::DisplayControllerStatus::IncompleteSnapshot) showStatus(L"Die Anzeigesicherung ist unvollständig; bitte den aktuellen Modus und die verbleibenden Sicherungen prüfen.");
-            else showStatus(L"Wiederherstellung unvollständig; vorhandene Sicherungen bleiben erhalten.");
-            if(colors==gamecolors::RestoreResult::Failed)view.status(colorText(L"Anzeige-Reset unvollständig. Farbsicherung vorhanden.",L"Display reset incomplete. Color backup retained."));
+            restoreLaunchSettings(true,true,true);
             refreshView();
             return 0;
         }
@@ -1245,24 +1352,56 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             gameHeadingShown = false;
             newDisplayApplied=false;
             newColorsApplied=false;
+            newAudioApplied=false;
             gameStartRejected=false;
 #ifdef CS2_NATIVE_TESTING
             wchar_t simulateFlag[2]{};
             simulatedRun = GetEnvironmentVariableW(L"CS2_LAUNCHER_TEST_SIMULATE_RUN", simulateFlag, 2) == 1 && simulateFlag[0] == L'1';
 #endif
             bool simulate = simulatedRun;
+            const auto audioOutput=view.selectedAudioOutput();
+            if(!simulate&&!audioOutput.empty()){
+                long error=0;
+                const auto audioName=view.selectedAudioName();
+                const auto result=gameaudio::selectOutput(audioOutput,audioSnapshotPath(),error);
+                refreshAudioView(audioOutput);
+                const bool english=settings.language==L"en";
+                if(result!=gameaudio::SwitchResult::Applied){
+                    std::wstring message;
+                    if(result==gameaudio::SwitchResult::Unavailable)
+                        message=english?L"Saved audio output unavailable. Reconnect it or choose another output."
+                                       :L"Gespeicherter Audioausgang nicht verfügbar. Gerät verbinden oder einen anderen Ausgang wählen.";
+                    else if(result==gameaudio::SwitchResult::RollbackFailed)
+                        message=english?L"Audio could not be restored. Check Windows sound settings."
+                                       :L"Audio konnte nicht wiederhergestellt werden. Windows-Soundeinstellungen prüfen.";
+                    else
+                        message=english?L"Could not select the audio output. Check Windows sound settings."
+                                       :L"Audioausgang konnte nicht ausgewählt werden. Windows-Soundeinstellungen prüfen.";
+                    view.log(message+L" ("+std::to_wstring(error)+L")",logview::Kind::Error);
+                    view.status(english?L"Launch stopped. See the audio message in the log."
+                                       :L"Start abgebrochen. Siehe Audiohinweis im Protokoll.");
+                    return 0;
+                }
+                newAudioApplied=true;
+                view.log((english?L"Playback output selected: ":L"Wiedergabeausgang eingestellt: ")
+                         +audioName,logview::Kind::Success);
+            }
             exitAfterPriorityChecks = false;
             runInProgress = true;
+            view.setAudioEditingEnabled(false);
             view.setColorEditingEnabled(false);
-            faceitCancel.store(false);
+            launchCancel.store(false);
             for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language})
                 EnableWindow(GetDlgItem(window, id), FALSE);
             view.setAppEditingEnabled(false);
+            view.setLaunchInProgress(true);
+            SetFocus(GetDlgItem(window,gui::CancelLaunch));
             SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             showStatus(L"Start läuft …");
             std::thread([window, selected, snapshot, needsDisplayPreparation, simulate]() {
                 HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
                 auto dependencies = runner::systemDependencies();
+                dependencies.cancelled=[](){return launchCancel.load();};
                 dependencies.schedulePriorityChecks=[window](const std::wstring& id,runner::GamePriorityTarget target) {
                     auto followUp=std::make_unique<GamePriorityFollowUp>(GamePriorityFollowUp{id,std::move(target),GetTickCount64()});
                     if(PostMessageW(window,priorityChecksMessage,0,reinterpret_cast<LPARAM>(followUp.get())))
@@ -1272,18 +1411,19 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
                     if (simulate) return true;
                     auto ac = std::find_if(snapshot.begin(), snapshot.end(), [](const programs::App& a) { return a.id == L"AntiCheat"; });
                     if (ac == snapshot.end()) return false;
-                    faceitWaiting.store(true);
                     PostMessageW(window, faceitWaitMessage, 1, 0);
-                    bool ready = faceit::waitUntilReady([](){return faceitCancel.load();}, [&](){return programs::running(*ac);}, [](){return faceit::waitForConnected(3000);}, [](){Sleep(250);});
-                    faceitWaiting.store(false);
+                    bool ready = faceit::waitUntilReady([](){return launchCancel.load();}, [&](){return programs::running(*ac);}, [](){return faceit::waitForConnected(3000);}, [](){Sleep(250);});
                     PostMessageW(window, faceitWaitMessage, 0, 0);
-                    return ready && !faceitCancel.load();
+                    return ready && !launchCancel.load();
                 };
                 if (simulate) {
                     dependencies.running = [](const programs::App&) { return true; };
                     dependencies.start = [](const programs::App&, unsigned long* error) { if (error) *error = 0; return true; };
                     dependencies.fileExists = [](const std::wstring&) { return true; };
-                    dependencies.gameWindowReady = []() { return true; };
+                    dependencies.gameWindowReady = []() {
+                        wchar_t waitFlag[2]{};
+                        return GetEnvironmentVariableW(L"CS2_LAUNCHER_TEST_WAIT_FOR_CANCEL",waitFlag,2)!=1||waitFlag[0]!=L'1';
+                    };
                     dependencies.discordWindowReady = []() { return true; };
                     dependencies.setGamePriority = [](const programs::App&,unsigned long*) { return true; };
                     dependencies.gameProcessReady = {};
@@ -1303,6 +1443,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         break;
     case prepareGameMessage:
         asyncui::complete(lParam, [](bool alreadyRunning) {
+            if(launchCancel.load())return false;
             view.logHeading(settings.language == L"en" ? L"Display" : L"Anzeige");
             if(alreadyRunning)return !runningResolution||prepareDisplayForGame(true);
             if(runningResolution&&!prepareDisplayForGame(false))return false;
@@ -1314,11 +1455,11 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         });
         return 0;
     case faceitWaitMessage:
-        if (wParam) {
+        if (wParam&&!launchCancel.load()) {
             SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            view.log(settings.language == L"en" ? L"FACEIT Anti-Cheat: Open Anti-Cheat, sign in and wait for Connected. The game starts automatically when detected. Close this window to cancel." : L"FACEIT Anti-Cheat: Anti-Cheat öffnen, anmelden und auf Connected warten. Das Spiel startet automatisch, sobald der Status erkannt wird. Fenster schließen bricht den Start ab.", logview::Kind::Info);
+            view.log(settings.language == L"en" ? L"FACEIT Anti-Cheat: Open Anti-Cheat, sign in and wait for Connected. The game starts automatically when detected. Use Cancel launch to stop." : L"FACEIT Anti-Cheat: Anti-Cheat öffnen, anmelden und auf Connected warten. Das Spiel startet automatisch, sobald der Status erkannt wird. Mit Start abbrechen kannst du den Vorgang stoppen.", logview::Kind::Info);
             view.status(settings.language == L"en" ? L"Waiting for FACEIT Anti-Cheat sign-in ..." : L"Warte auf FACEIT Anti-Cheat-Anmeldung ...");
-        } else if (runInProgress) {
+        } else if (runInProgress&&!launchCancel.load()) {
             SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
         return 0;
@@ -1332,7 +1473,12 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
 #ifdef CS2_NATIVE_TESTING
         } }
 #endif
-        if (runInProgress || scanInProgress) { pendingRestore = true; if(runInProgress&&faceitWaiting.load())faceitCancel.store(true); showStatus(scanInProgress ? (settings.language == L"en" ? L"Display will be restored after the app search." : L"Anzeige wird nach Abschluss der Programmsuche zurückgesetzt.") : L"Anzeige wird nach Abschluss des Starts zurückgesetzt."); return 0; }
+        if(runInProgress||scanInProgress){
+            pendingRestore=true;
+            if(runInProgress)requestLaunchCancel(window);
+            else view.status(colorText(L"Reset folgt nach der Programmsuche.",L"Reset will run after the app search."));
+            return 0;
+        }
         SendMessageW(window, WM_COMMAND, gui::Restore, 0);
         return 0;
     case priorityChecksMessage: {
@@ -1387,13 +1533,14 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         return 0;
     }
     case runFinishedMessage: {
-        bool success = wParam != 0;
+        const bool cancelled=launchCancel.exchange(false);
+        bool success = wParam != 0&&!cancelled;
         bool preserveWindows = simulatedRun;
 #ifdef CS2_NATIVE_TESTING
         wchar_t preserveFlag[2]{};
         preserveWindows = preserveWindows || (GetEnvironmentVariableW(L"CS2_LAUNCHER_TEST_PRESERVE_WINDOWS", preserveFlag, 2) == 1 && preserveFlag[0] == L'1');
 #endif
-        if (!preserveWindows) {
+        if (!preserveWindows&&!cancelled) {
             launcher::WindowPlacementResult hidden{};
             if (gameWindowReady) hidden = launcher::hideSteamWindows();
             if (hidden.failed) {
@@ -1402,12 +1549,24 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             }
         }
         runInProgress = false;
+        view.setAudioEditingEnabled(true);
         view.setColorEditingEnabled(true);
-        recordDiagnostic({L"Launcher", success ? L"Launch completed" : L"Launch failed", 0});
+        recordDiagnostic({L"Launcher", cancelled?L"Launch cancelled":success?L"Launch completed":L"Launch failed", 0});
         for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language})
             EnableWindow(GetDlgItem(window, id), TRUE);
         refreshView();
         SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        view.setLaunchInProgress(false);
+        if(cancelled){
+            SetFocus(GetDlgItem(window,gui::Run));
+            view.log(colorText(L"Start abgebrochen.",L"Launch cancelled."),logview::Kind::Info);
+            const bool all=std::exchange(pendingRestore,false);
+            const bool restored=restoreLaunchSettings(all||newDisplayApplied,all||newColorsApplied,all||newAudioApplied);
+            refreshView();
+            view.status(restored?colorText(L"Start abgebrochen.",L"Launch cancelled.")
+                                :colorText(L"Start abgebrochen. Reset unvollständig.",L"Launch cancelled. Reset incomplete."));
+            return 0;
+        }
         showStatus(success ? L"Start abgeschlossen" : L"Start mit Fehlern oder Warnungen beendet");
         bool keepVisible = false;
 #ifdef CS2_NATIVE_TESTING
@@ -1435,9 +1594,8 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         return 0;
     }
     case WM_CLOSE:
-        if (runInProgress && faceitWaiting.load()) { faceitCancel.store(true); view.status(settings.language == L"en" ? L"Cancelling launch ..." : L"Start wird abgebrochen ..."); return 0; }
         if (scanInProgress) { showStatus(L"Bitte warten, bis die Programmsuche abgeschlossen ist."); return 0; }
-        if (runInProgress) { showStatus(L"Bitte warten, bis der Start abgeschlossen ist."); return 0; }
+        if (runInProgress) { requestLaunchCancel(window); return 0; }
         if (!resolveProfileChanges(window)) return 0;
         break;
     case WM_DISPLAYCHANGE:
@@ -1446,8 +1604,38 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             if(const auto* profile=visibleProfile())refreshResolutionView(*profile);
         }
         return 0;
+    case WM_GETMINMAXINFO: {
+        const auto result=DefWindowProcW(window,message,wParam,lParam);
+        auto& limits=*reinterpret_cast<MINMAXINFO*>(lParam);
+        const int width=fixedWindowWidth(window,MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST));
+        limits.ptMinTrackSize.x=limits.ptMaxTrackSize.x=width;
+        return result;
+    }
+    case WM_NCHITTEST: {
+        const auto hit=DefWindowProcW(window,message,wParam,lParam);
+        if(hit==HTLEFT||hit==HTRIGHT)return HTBORDER;
+        if(hit==HTTOPLEFT||hit==HTTOPRIGHT)return HTTOP;
+        if(hit==HTBOTTOMLEFT||hit==HTBOTTOMRIGHT)return HTBOTTOM;
+        return hit;
+    }
+    case WM_WINDOWPOSCHANGING: {
+        auto& pos=*reinterpret_cast<WINDOWPOS*>(lParam);
+        if(!(pos.flags&SWP_NOSIZE)&&!IsIconic(window)){
+            const POINT origin{pos.x,pos.y};
+            const auto monitor=(pos.flags&SWP_NOMOVE)?MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST)
+                                                     :MonitorFromPoint(origin,MONITOR_DEFAULTTONEAREST);
+            pos.cx=fixedWindowWidth(window,monitor);
+        }
+        break;
+    }
+    case WM_SIZING: {
+        const auto& bounds=*reinterpret_cast<const RECT*>(lParam);
+        const auto dpi=GetDpiForWindow(window);
+        manualWindowHeight=MulDiv(bounds.bottom-bounds.top,96,dpi);
+        break;
+    }
     case WM_EXITSIZEMOVE:
-        fitToMonitor(window, MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY));
+        if(!manualWindowHeight)fitToMonitor(window,MonitorFromWindow(window,MONITOR_DEFAULTTOPRIMARY));
         return 0;
     case WM_DPICHANGED:
         fitToMonitor(window, MonitorFromRect(reinterpret_cast<RECT*>(lParam), MONITOR_DEFAULTTOPRIMARY));
@@ -1558,7 +1746,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     cls.hIconSm = launcherIcon;
     if (!RegisterClassExW(&cls)) return 1;
     HWND window = CreateWindowExW(0, windowClass, L"GameCompReady",
-                                  WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
+                                  (WS_OVERLAPPEDWINDOW & ~WS_MAXIMIZEBOX) | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
                                   geometry::defaultLogicalWidth, 900, nullptr, nullptr, instance, nullptr);
     if (!window) return 1;
     const bool bufferedPaintInitialized=SUCCEEDED(BufferedPaintInit());
@@ -1576,9 +1764,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     }
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+        if(message.message==WM_MOUSEWHEEL&&(message.hwnd==window||IsChild(window,message.hwnd))
+           &&!(GET_KEYSTATE_WPARAM(message.wParam)&(MK_CONTROL|MK_SHIFT))){
+            view.mouseWheel(message.wParam,message.lParam);
+            continue;
+        }
         const auto previousFocus=GetFocus();
-        const bool tab=message.message==WM_KEYDOWN&&message.wParam==VK_TAB&&IsWindowEnabled(window);
-        if (!tab||!IsDialogMessageW(window,&message)){
+        const bool audioArrow=message.wParam>=VK_LEFT&&message.wParam<=VK_DOWN
+            &&view.isAudioControl(previousFocus);
+        const bool navigate=message.message==WM_KEYDOWN&&(message.wParam==VK_TAB||audioArrow)
+            &&IsWindowEnabled(window);
+        if (!navigate||!IsDialogMessageW(window,&message)){
             TranslateMessage(&message);
             DispatchMessageW(&message);
         }

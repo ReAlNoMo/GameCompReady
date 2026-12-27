@@ -72,6 +72,9 @@ Profile decodeProfile(const J& item){
  else profile.applyResolutions[L"CS2"]=profile.applyResolution;
  decodeGameColors(get(item,L"GameColors"),profile.gameColors);
  decodeGameColors(get(item,L"NvidiaGameColors"),profile.nvidiaGameColors);
+ const auto audio=text(item,L"AudioOutput");
+ if(audio.size()<=1024&&std::none_of(audio.begin(),audio.end(),[](wchar_t ch){return ch<L' ';}))
+  profile.audioOutput=audio;
  return profile;
 }
 
@@ -101,7 +104,7 @@ void decode(const J& j,Settings& s){
  if(active==s.profiles.end())s.active=s.profiles.front().name;
 }
 
-std::wstring encodeProfiles(const std::vector<Profile>& profiles){
+std::wstring encodeProfiles(const std::vector<Profile>& profiles,bool includeLocalAudio=false){
  std::wstring out=L"[";
  for(const auto& profile:profiles){
   if(out.size()>1)out+=L",";
@@ -112,6 +115,7 @@ std::wstring encodeProfiles(const std::vector<Profile>& profiles){
    if(id!=L"CS2")out+=L","+quote(id)+L":"+(enabled?L"true":L"false");
   out+=L"},\"GameColors\":"+encodeGameColors(profile.gameColors);
   if(!profile.nvidiaGameColors.empty())out+=L",\"NvidiaGameColors\":"+encodeGameColors(profile.nvidiaGameColors);
+  if(includeLocalAudio&&!profile.audioOutput.empty())out+=L",\"AudioOutput\":"+quote(profile.audioOutput);
   out+=L",\"Apps\":[";
   bool first=true;
   for(const auto& id:profile.apps){
@@ -266,7 +270,7 @@ bool save(const Settings& s,std::wstring& error){
    first=false;
    out+=quote(id)+L":"+quote(program);
   }
-  out+=L"},\"Profiles\":"+encodeProfiles(s.profiles)+L"}";
+  out+=L"},\"Profiles\":"+encodeProfiles(s.profiles,true)+L"}";
   const auto target=path();
   if(!writeAndReplace(target,target+L".tmp",convert(out),CREATE_ALWAYS))throw std::runtime_error("save");
   return true;

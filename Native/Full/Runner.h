@@ -31,6 +31,8 @@ struct Dependencies {
  std::function<bool(const programs::App&)> gameProcessReady{};
  std::function<GamePriorityTarget()> priorityTarget{};
  std::function<void(const std::wstring&,GamePriorityTarget)> schedulePriorityChecks{};
+ // A true result prevents further starts and ends readiness polling.
+ std::function<bool()> cancelled{};
 };
 Dependencies systemDependencies();
 bool run(const std::vector<programs::App>& apps, const std::vector<std::wstring>& selected, const Callback& callback, const Options& options={}, const Dependencies& deps=systemDependencies(), const PrepareGame& prepareGame={});

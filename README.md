@@ -18,17 +18,17 @@ If you work and play on the same PC, keep the match setup out of your workday. L
 
 - **Get your session ready in one click.** Once your profile is set up, press **RUN** and grab a drink or a snack while your clients, voice chat and game start. If FACEIT Anti-Cheat needs you to sign in, do that first. GameCompReady waits for the connection and then continues.
 - **Keep the setup lightweight.** GameCompReady is a native Windows app. It can minimize to the taskbar or tray after launch, or exit when its follow-up checks are done. The apps in your session can keep running on their own.
-- **Switch between your game and desktop more smoothly.** If you play at a different resolution, GameCompReady can set the Windows main display to that resolution before the game starts, provided Windows supports the mode. With the game and desktop at the same resolution, Windows can switch between them without an extra resolution change. Use **Restore display** to return to your saved display setup.
+- **Switch between your game and desktop more smoothly.** If you play at a different resolution, GameCompReady can set the Windows main display to that resolution before the game starts, provided Windows supports the mode. With the game and desktop at the same resolution, Windows can switch between them without an extra resolution change. Use **Restore Original Settings** to return to your saved display setup, desktop colors and Windows playback output. In **Original Settings → Audio**, the bold name shows your original Windows playback output, and the options below choose the output for the session. [Playback setup and restore](Native/Full/Guide.md#choose-a-playback-output)
 
 ## 🚀 Getting started
 
 1. **Open GameCompReady.** Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows. Install your games and their clients separately.
 2. **Save a profile.** Select one game and the voice chat and tools you want for that session. GameCompReady includes the required game platform where applicable. Save the profile so you can reuse it later.
-3. **Start your session.** Choose the profile and press **RUN**. For a FACEIT session, include **FACEIT** and **FACEIT Anti-Cheat**. If prompted, sign in to Anti-Cheat. The **Launch Log** shows what's already running, what starts next and what needs your attention.
+3. **Start your session.** Choose the profile and press **RUN**. For a FACEIT session, include **FACEIT** and **FACEIT Anti-Cheat**. If prompted, sign in to Anti-Cheat. The **Launch Log** shows what's already running and what needs your attention. Use **Cancel launch** to stop the remaining steps. GameCompReady attempts to restore affected settings.
 
 ### 💾 Saving and Backing Up Profiles
 
-The profile area flags unsaved changes. When closing the launcher or switching profiles, choose **Save**, **Discard** or **Cancel**. **RUN** saves the active profile before launching.
+The save icon is highlighted when your profile has unsaved changes. When closing the launcher or switching profiles, choose **Save**, **Discard** or **Cancel**. **RUN** saves the active profile before launching.
 
 In **Settings → Profiles**, use **Export all profiles** to create a JSON backup and **Import profiles** to add profiles from a backup. Existing profiles are preserved, and imported profiles with matching names receive a numbered suffix. See the [profile backup instructions](Native/Full/Guide.md#saving-and-backing-up-profiles).
 
@@ -37,6 +37,8 @@ In **Settings → Profiles**, use **Export all profiles** to create a JSON backu
 Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
 ## 🖼️ Interface and launch log
+
+These screenshots show an earlier version of the interface.
 
 **GameCompReady before a session.** The FACEIT profile groups the game, voice chat, Windows tools and optional display mode.
 
@@ -68,7 +70,7 @@ These games and clients are listed in GameCompReady. Their launch through GameCo
 
 ## 🎨 Game Custom Colors
 
-Under **Display Options → Game Custom Colors**, set a profile for an installed game. GameCompReady applies the selected colors to the Windows main display before launch. **Restore display** restores the saved desktop colors.
+Under **Original Settings → Game Custom Colors**, set a profile for an installed game. GameCompReady applies the selected colors to the Windows main display before launch. **Restore Original Settings** restores the saved desktop colors.
 
 - **AMD Adrenalin Edition** supports color temperature, brightness, hue, contrast and saturation.
 - **NVIDIA graphics driver (experimental)** can expose **Digital Vibrance** and **Hue** on the main display with HDR and Windows Advanced Color turned off. **Live testing on NVIDIA hardware is pending**, including the visible effect and restoring the original settings. See the [NVIDIA test steps](Native/Full/Guide.md#testing-nvidia-game-custom-colors).

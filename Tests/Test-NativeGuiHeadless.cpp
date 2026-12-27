@@ -5,13 +5,13 @@
 #include <vector>
 static HWND findControl(HWND window,int id){
  if(HWND direct=GetDlgItem(window,id))return direct;
- for(int pane:{gui::AppsPane,gui::DisplayPane})
+ for(int pane:{gui::AppsPane,gui::DisplayPane,gui::LogPane})
   if(HWND child=GetDlgItem(GetDlgItem(window,pane),id))return child;
  return nullptr;
 }
 static HWND findLabel(HWND window,const wchar_t* type,const wchar_t* text){
  if(HWND label=FindWindowExW(window,nullptr,type,text))return label;
- for(int pane:{gui::AppsPane,gui::DisplayPane})
+ for(int pane:{gui::AppsPane,gui::DisplayPane,gui::LogPane})
   if(HWND label=FindWindowExW(GetDlgItem(window,pane),nullptr,type,text))return label;
  return nullptr;
 }
@@ -20,8 +20,9 @@ static LRESULT sendControl(HWND window,int id,UINT msg,WPARAM wp,LPARAM lp){
 }
 static void paintView(gui::View& view,HWND window,HDC dc){
  view.paint(dc);
- for(int id:{gui::AppsPane,gui::DisplayPane}){
+ for(int id:{gui::AppsPane,gui::DisplayPane,gui::LogPane}){
   HWND pane=GetDlgItem(window,id);
+  if(!(GetWindowLongPtrW(pane,GWL_STYLE)&WS_VISIBLE))continue;
   RECT bounds{};
   GetWindowRect(pane,&bounds);
   MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&bounds),2);
@@ -50,14 +51,27 @@ int main() {
  {
   using uiicons::CategoryIcon;
   gui::View view;assert(view.create(window,instance));view.layout(856,1000);
-  // The game card has a visible inset above the surrounding card's bottom border.
-  {view.setGameResolutions({{L"CS2",L"Counter-Strike 2",L"1920 × 1440",false,true}});UINT dpi=GetDpiForWindow(window);if(!dpi)dpi=96;auto px=[&](int n){return MulDiv(n,dpi,96);};view.layout(px(856),px(1000));HDC dc=CreateCompatibleDC(nullptr);assert(dc);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=px(856);info.bmiHeader.biHeight=-px(1000);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);assert(image&&bits);HGDIOBJ old=SelectObject(dc,image);paintView(view,window,dc);assert(GetPixel(dc,px(430),px(515))==RGB(30,33,38));const int outerEdge=px(856-24)-1;assert(GetPixel(dc,outerEdge,px(145))==RGB(53,58,66));assert(GetPixel(dc,outerEdge,px(340))==RGB(53,58,66));assert(GetPixel(dc,outerEdge,px(640))==RGB(53,58,66));SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);view.setGameResolutions({});}
+  auto localBounds=[&](HWND child){
+   RECT bounds{};
+   assert(child&&GetWindowRect(child,&bounds));
+   MapWindowPoints(nullptr,window,reinterpret_cast<POINT*>(&bounds),2);
+   return bounds;
+  };
+  // The game card ends immediately after its final row, with an inset before the outer edge.
+  {view.setGameResolutions({{L"CS2",L"Counter-Strike 2",L"1920 × 1440",false,true}});UINT dpi=GetDpiForWindow(window);if(!dpi)dpi=96;auto px=[&](int n){return MulDiv(n,dpi,96);};view.layout(px(856),px(1000));HDC dc=CreateCompatibleDC(nullptr);assert(dc);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=px(856);info.bmiHeader.biHeight=-px(1000);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);assert(image&&bits);HGDIOBJ old=SelectObject(dc,image);paintView(view,window,dc);const auto row=localBounds(findControl(window,gui::ResolutionFirst));const int logTop=localBounds(findControl(window,gui::LogPane)).top;assert(logTop-row.bottom<px(48));assert(GetPixel(dc,localBounds(findControl(window,gui::DisplayPane)).left+px(18),logTop-px(16))==RGB(30,33,38));const int outerEdge=px(856-24)-1;assert(GetPixel(dc,outerEdge,px(145))==RGB(53,58,66));assert(GetPixel(dc,outerEdge,px(340))==RGB(53,58,66));assert(GetPixel(dc,outerEdge,logTop+px(40))==RGB(53,58,66));assert(GetPixel(dc,outerEdge-px(7),logTop+px(40))==RGB(30,33,38));SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);view.setGameResolutions({});}
   view.setDisplayAdapter(L"Test GPU");
   for(bool en:{false,true}){
    view.setLanguage(en);
-   HWND heading=findLabel(window,L"STATIC",en?L"Display Options":L"Anzeigeoptionen");
+   HWND heading=findLabel(window,L"STATIC",en?L"Original Settings":L"Originaleinstellungen");
    HWND adapter=findLabel(window,L"STATIC",L"Test GPU");
    assert(heading&&adapter);
+   const HWND appsTitle=findLabel(window,L"STATIC",en?L"Apps":L"Programme");
+   assert(appsTitle&&SendMessageW(appsTitle,WM_GETFONT,0,0)==SendMessageW(heading,WM_GETFONT,0,0));
+   LOGFONTW adapterFont{};
+   assert(GetObjectW(reinterpret_cast<HFONT>(SendMessageW(adapter,WM_GETFONT,0,0)),
+                     sizeof(adapterFont),&adapterFont)==sizeof(adapterFont));
+   assert(adapterFont.lfWeight==FW_BOLD);
+
    RECT section{},gpu{};
    assert(GetWindowRect(heading,&section)&&GetWindowRect(adapter,&gpu));
    assert(section.bottom<=gpu.top);
@@ -73,6 +87,17 @@ int main() {
   { HDC dc=CreateCompatibleDC(nullptr);assert(dc);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=64;info.bmiHeader.biHeight=-64;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);assert(image&&bits);HGDIOBJ old=SelectObject(dc,image);
     auto render=[&](int id,UINT state=0){DRAWITEMSTRUCT item{};item.itemState=state;item.CtlType=ODT_BUTTON;item.CtlID=static_cast<UINT>(id);item.hwndItem=findControl(window,id);item.hDC=dc;item.rcItem={0,0,64,64};RECT area{0,0,64,64};FillRect(dc,&area,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));assert(view.drawButton(item));GdiFlush();auto* pixels=static_cast<unsigned char*>(bits);return std::vector<unsigned char>(pixels,pixels+64*64*4);};
     for(int id:{gui::Settings,gui::ProfileCreate,gui::ProfileSave,gui::ProfileDelete,gui::Shortcut,gui::Restore,gui::Diagnostics,gui::Run}){HWND button=findControl(window,id);auto normal=render(id);SendMessageW(button,WM_MOUSEMOVE,0,MAKELPARAM(4,4));auto hot=render(id);assert(hot!=normal);SendMessageW(button,WM_MOUSELEAVE,0,0);assert(render(id)==normal);EnableWindow(button,FALSE);auto disabled=render(id);SendMessageW(button,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(render(id)==disabled);EnableWindow(button,TRUE);}
+    view.setLaunchInProgress(true);
+    HWND cancel=findControl(window,gui::CancelLaunch);
+    render(gui::CancelLaunch);
+    assert(GetPixel(dc,54,51)==RGB(153,67,76));
+    SendMessageW(cancel,WM_MOUSEMOVE,0,MAKELPARAM(4,4));
+    render(gui::CancelLaunch);
+    assert(GetPixel(dc,54,51)==RGB(176,82,91));
+    SendMessageW(cancel,WM_MOUSELEAVE,0,0);
+    render(gui::CancelLaunch);
+    assert(GetPixel(dc,54,51)==RGB(153,67,76));
+    view.setLaunchInProgress(false);
     SendMessageW(window,WM_CHANGEUISTATE,MAKEWPARAM(UIS_CLEAR,UISF_HIDEFOCUS),0);
     for(int id:{gui::Scan,gui::Language,gui::MissingToggle,gui::Restore,gui::Run,gui::Settings}){
      const auto plain=render(id);
@@ -130,7 +155,7 @@ int main() {
    view.setApps({{L"One",true,true,CategoryIcon::Game},{L"Two",false,false,CategoryIcon::Platform}});assert(findControl(window,gui::AppFirst)==first&&!IsWindowEnabled(second));}
   view.setResolution(L"1920 × 1440",L"2560 × 1440 · 200 Hz",false);
   {HWND original=findLabel(window,L"STATIC",L"Hauptmonitor · Ursprüngliche Auflösung");HWND game=findLabel(window,L"STATIC",L"Spielauflösungen");HWND log=findLabel(window,L"STATIC",L"Startprotokoll");assert(original&&game&&log);RECT a{},b{},c{};assert(GetWindowRect(original,&a)&&GetWindowRect(game,&b)&&GetWindowRect(log,&c));assert(a.bottom<b.top&&b.bottom<c.top);}
-  {UINT dpi=GetDpiForWindow(window);if(!dpi)dpi=96;auto px=[&](int n){return MulDiv(n,dpi,96);};view.layout(px(856),px(1000));HDC dc=CreateCompatibleDC(nullptr);assert(dc);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=px(856);info.bmiHeader.biHeight=-px(1000);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);assert(image&&bits);HGDIOBJ old=SelectObject(dc,image);RECT area{0,0,px(856),px(1000)};HBRUSH bg=CreateSolidBrush(RGB(17,19,22));FillRect(dc,&area,bg);DeleteObject(bg);paintView(view,window,dc);assert(GetPixel(dc,px(400),px(516))==RGB(30,33,38));assert(GetPixel(dc,px(400),px(527))==RGB(17,19,22));assert(GetPixel(dc,px(400),px(539))==RGB(30,33,38));SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);}
+  {UINT dpi=GetDpiForWindow(window);if(!dpi)dpi=96;auto px=[&](int n){return MulDiv(n,dpi,96);};view.layout(px(856),px(1000));HDC dc=CreateCompatibleDC(nullptr);assert(dc);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=px(856);info.bmiHeader.biHeight=-px(1000);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);assert(image&&bits);HGDIOBJ old=SelectObject(dc,image);RECT area{0,0,px(856),px(1000)};HBRUSH bg=CreateSolidBrush(RGB(17,19,22));FillRect(dc,&area,bg);DeleteObject(bg);paintView(view,window,dc);const int logTop=localBounds(findControl(window,gui::LogPane)).top;assert(GetPixel(dc,localBounds(findControl(window,gui::DisplayPane)).left+px(18),logTop-px(18))==RGB(30,33,38));assert(GetPixel(dc,localBounds(findControl(window,gui::DisplayPane)).left+px(18),logTop-px(6))==RGB(17,19,22));assert(GetPixel(dc,localBounds(findControl(window,gui::DisplayPane)).left+px(18),logTop+px(7))==RGB(30,33,38));SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);}
   auto selected=view.selectedApps();assert(selected.size()==1 && selected[0]==0);
   assert(!IsWindowEnabled(findControl(window,gui::AppFirst+1)));
   view.setAppState(0,false,true);assert(view.selectedApps().empty());
@@ -165,12 +190,25 @@ int main() {
   auto tipFor=[&](HWND control){wchar_t buffer[256]{};TOOLINFOW tool{};tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tool.uFlags=TTF_IDISHWND;tool.hwnd=GetParent(control);tool.uId=reinterpret_cast<UINT_PTR>(control);tool.lpszText=buffer;SendMessageW(tooltip,TTM_GETTEXTW,0,reinterpret_cast<LPARAM>(&tool));return std::wstring(buffer);};
   assert(tipFor(findControl(window,gui::MissingToggle))==L"Not found; it may still be installed");
   assert(tipFor(findControl(window,gui::ProfileSave))==L"Save profile");assert(tipFor(findControl(window,gui::Settings))==L"Settings");
-  const int actions[]={gui::ProfileCreate,gui::ProfileDelete,gui::Shortcut,gui::Restore,gui::Run,gui::Diagnostics,gui::Language};const wchar_t* expected[]={L"Create profile",L"Delete profile",L"Create desktop shortcut",L"Restore display",L"Start selected apps",L"Info / Supported apps",L"Change language"};for(int i=0;i<7;++i)assert(tipFor(findControl(window,actions[i]))==expected[i]);
+  const int actions[]={gui::ProfileCreate,gui::ProfileDelete,gui::Shortcut,gui::Restore,gui::Run,gui::Diagnostics,gui::Language};const wchar_t* expected[]={L"Create profile",L"Delete profile",L"Create desktop shortcut",L"Restore display, colors and audio",L"Start selected apps",L"Info / Supported apps",L"Change language"};for(int i=0;i<7;++i)assert(tipFor(findControl(window,actions[i]))==expected[i]);
   wchar_t logoText[256]{};TOOLINFOW logoTip{};logoTip.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));logoTip.hwnd=window;logoTip.uId=1;logoTip.lpszText=logoText;SendMessageW(tooltip,TTM_GETTEXTW,0,reinterpret_cast<LPARAM>(&logoTip));assert(std::wstring(logoText)==L"GameCompReady");
   HWND appIcon=findControl(window,gui::AppIconFirst);assert(appIcon);assert((GetWindowLongPtrW(appIcon,GWL_STYLE)&SS_TYPEMASK)==SS_OWNERDRAW);assert(tipFor(appIcon)==L"One");
   view.setAppState(0,true,true);view.setAppState(1,true,false);assert(!IsWindowEnabled(findControl(window,gui::AppFirst+1)));assert(findLabel(window,L"STATIC",L"Two"));
   view.setLanguage(false);assert(tipFor(findControl(window,gui::MissingToggle))==L"Nicht gefunden; kann installiert sein");assert(tipFor(findControl(window,gui::ProfileSave))==L"Profil speichern");assert(tipFor(findControl(window,gui::Settings))==L"Einstellungen");assert(findLabel(window,L"STATIC",L"Two"));
-  { HWND restore=findControl(window,gui::Restore); RECT bounds{};assert(GetClientRect(restore,&bounds));HDC dc=GetDC(restore);HFONT font=reinterpret_cast<HFONT>(SendMessageW(restore,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,font);SIZE textSize{};assert(GetTextExtentPoint32W(dc,L"Anzeige zurücksetzen",20,&textSize));SelectObject(dc,old);ReleaseDC(restore,dc);assert(bounds.right-bounds.left>=textSize.cx+MulDiv(38,GetDpiForWindow(window),96)); }
+  { HWND restore=findControl(window,gui::Restore); RECT bounds{};assert(GetClientRect(restore,&bounds));HDC dc=GetDC(restore);HFONT font=reinterpret_cast<HFONT>(SendMessageW(restore,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,font);SIZE textSize{};const std::wstring caption=L"Originaleinstellungen wiederherstellen";assert(GetTextExtentPoint32W(dc,caption.c_str(),static_cast<int>(caption.size()),&textSize));SelectObject(dc,old);ReleaseDC(restore,dc);assert(bounds.right-bounds.left>=textSize.cx+MulDiv(38,GetDpiForWindow(window),96)); }
+  {
+   HWND cancel=findControl(window,gui::CancelLaunch);
+   HWND restore=findControl(window,gui::Restore);
+   HWND run=findControl(window,gui::Run);
+   assert(cancel&&!(GetWindowLongPtrW(cancel,GWL_STYLE)&WS_VISIBLE));
+   view.setLaunchInProgress(true);
+   assert(GetWindowLongPtrW(cancel,GWL_STYLE)&WS_VISIBLE);
+   assert(!(GetWindowLongPtrW(run,GWL_STYLE)&WS_VISIBLE));
+   assert(!(GetWindowLongPtrW(restore,GWL_STYLE)&WS_VISIBLE));
+   view.setLaunchInProgress(false);
+   assert(!(GetWindowLongPtrW(cancel,GWL_STYLE)&WS_VISIBLE));
+   assert(GetWindowLongPtrW(restore,GWL_STYLE)&WS_VISIBLE);
+  }
   view.setAppState(1,false,true);assert(findLabel(window,L"STATIC",L"Two"));view.setAppState(0,false,true);view.setAppState(1,true,false);assert(findLabel(window,L"STATIC",L"Two"));view.setLanguage(true);assert(findLabel(window,L"STATIC",L"Two"));
   // Narrow logical viewport: header action wraps below language and above profile.
   const UINT dpi=GetDpiForWindow(window); view.layout(MulDiv(640,dpi,96),MulDiv(700,dpi,96));
@@ -230,7 +268,66 @@ int main() {
   assert(!IsWindowEnabled(findControl(window,gui::ResolutionFirst+1)));
   assert(sendControl(window,gui::ResolutionFirst+1,BM_GETCHECK,0,0)==BST_UNCHECKED);
   assert(view.selectedGameResolutions()==std::vector<std::wstring>{L"supported"});
-  {std::vector<gui::ResolutionRow> modes;for(int i=0;i<8;++i)modes.push_back({L"id"+std::to_wstring(i),L"Game "+std::to_wstring(i),i==0?L"1920 x 1440":L"Not detected",i<2,i==0});view.setGameResolutions(modes);assert(IsWindowEnabled(findControl(window,gui::ResolutionFirst)));assert(!IsWindowEnabled(findControl(window,gui::ResolutionFirst+1)));assert(sendControl(window,gui::ResolutionFirst+1,BM_GETCHECK,0,0)==BST_UNCHECKED);auto chosen=view.selectedGameResolutions();assert(chosen.size()==1&&chosen[0]==L"id0");HWND first=findControl(window,gui::ResolutionFirst);assert(SetWindowSubclass(first,countResolutionMoves,771,0));resolutionMoves=0;modes[0].checked=false;view.setGameResolutions(modes);assert(resolutionMoves==0);assert(findControl(window,gui::ResolutionFirst)==first&&view.selectedGameResolutions().empty());RemoveWindowSubclass(first,countResolutionMoves,771);HWND last=findLabel(window,L"STATIC",L"Game 7 | Not detected");HWND log=findLabel(window,L"STATIC",L"Launch Log");if(!log)log=findLabel(window,L"STATIC",L"Startprotokoll");assert(last&&log);RECT a{},b{};assert(GetWindowRect(last,&a)&&GetWindowRect(log,&b)&&a.bottom<b.top);assert(!(GetWindowLongPtrW(window,GWL_STYLE)&WS_VSCROLL));}
+  {std::vector<gui::ResolutionRow> modes;for(int i=0;i<8;++i)modes.push_back({L"id"+std::to_wstring(i),L"Game "+std::to_wstring(i),i==0?L"1920 x 1440":L"Not detected",i<2,i==0});view.setGameResolutions(modes);assert(IsWindowEnabled(findControl(window,gui::ResolutionFirst)));assert(!IsWindowEnabled(findControl(window,gui::ResolutionFirst+1)));assert(sendControl(window,gui::ResolutionFirst+1,BM_GETCHECK,0,0)==BST_UNCHECKED);auto chosen=view.selectedGameResolutions();assert(chosen.size()==1&&chosen[0]==L"id0");HWND first=findControl(window,gui::ResolutionFirst);assert(SetWindowSubclass(first,countResolutionMoves,771,0));resolutionMoves=0;modes[0].checked=false;view.setGameResolutions(modes);assert(resolutionMoves==0);assert(findControl(window,gui::ResolutionFirst)==first&&view.selectedGameResolutions().empty());RemoveWindowSubclass(first,countResolutionMoves,771);HWND last=findLabel(window,L"STATIC",L"Game 7 | Not detected");HWND log=findLabel(window,L"STATIC",L"Launch Log");if(!log)log=findLabel(window,L"STATIC",L"Startprotokoll");assert(last&&log);HWND pane=findControl(window,gui::DisplayPane);SendMessageW(pane,WM_VSCROLL,SB_BOTTOM,0);RECT a{},b{},panel{};assert(GetWindowRect(last,&a)&&GetWindowRect(log,&b)&&GetWindowRect(pane,&panel)&&a.bottom<=panel.bottom&&panel.bottom<b.top);SendMessageW(pane,WM_VSCROLL,SB_TOP,0);assert(!(GetWindowLongPtrW(window,GWL_STYLE)&WS_VSCROLL));}
+  {
+   const std::vector<gameaudio::Endpoint> endpoints{{L"speakers",L"Speakers"},{L"headphones",L"Headphones"}};
+   view.setAudioOutputs(endpoints,L"speakers",{L"Headphones",gameaudio::OutputSource::Current});
+   const HWND originalAudio=findLabel(window,L"STATIC",L"Headphones");
+   const HWND originalMode=findLabel(window,L"STATIC",L"2560 × 1440 · 200 Hz");
+   assert(originalAudio&&GetParent(originalAudio)==findControl(window,gui::DisplayPane));
+   if(originalMode)assert(SendMessageW(originalMode,WM_GETFONT,0,0)==SendMessageW(originalAudio,WM_GETFONT,0,0));
+   HWND speakers=findControl(window,gui::AudioFirst+1);
+   HWND headphones=findControl(window,gui::AudioFirst+2);
+   assert(view.selectedAudioOutput()==L"speakers"&&view.isAudioControl(headphones));
+   SendMessageW(headphones,BM_CLICK,0,0);
+   assert(SendMessageW(speakers,BM_GETCHECK,0,0)==BST_UNCHECKED);
+   assert(view.selectedAudioOutput()==L"headphones");
+   assert(findLabel(window,L"STATIC",L"Headphones")==originalAudio);
+   view.setAudioOutputs(endpoints,L"disconnected",{L"Original desktop speakers",gameaudio::OutputSource::Saved});
+   assert(findLabel(window,L"STATIC",L"Original desktop speakers")==originalAudio);
+   HWND disconnected=findControl(window,gui::AudioFirst+3);
+   assert(disconnected&&!IsWindowEnabled(disconnected)&&view.selectedAudioOutput()==L"disconnected");
+   view.setAudioOutputs(endpoints,L"disconnected",{L"Original desktop speakers",gameaudio::OutputSource::Saved});
+   assert(findControl(window,gui::AudioFirst+3)==disconnected);
+   HWND keepDefault=findControl(window,gui::AudioFirst);
+   assert(GetWindowLongPtrW(keepDefault,GWL_STYLE)&WS_TABSTOP);
+   SendMessageW(keepDefault,BM_CLICK,0,0);
+   assert(view.selectAudioControl(keepDefault));
+   assert(view.selectedAudioOutput().empty());
+  }
+  {
+   HWND display=findControl(window,gui::DisplayPane);
+   HWND log=findControl(window,gui::LaunchLog);
+   HWND scrollbar=reinterpret_cast<HWND>(GetPropW(log,L"CS2DarkLogScroll"));
+   assert(display&&log&&scrollbar);
+   std::vector<gui::ResolutionRow> rows;
+   std::vector<gameaudio::Endpoint> endpoints;
+   for(int i=0;i<16;++i){
+    const auto id=std::to_wstring(i);
+    rows.push_back({id,L"Game "+id,L"1920 x 1440",false,true});
+    endpoints.push_back({id,L"Output "+id});
+   }
+   view.setGameResolutions(rows);
+   view.setAudioOutputs(endpoints,L"",{L"A long original desktop output name that must wrap above the audio choices",gameaudio::OutputSource::Current});
+   const HWND resolution=findControl(window,gui::ResolutionFirst),output=findControl(window,gui::AudioFirst);
+   const HWND lastOutput=findControl(window,gui::AudioFirst+16);
+   const RECT initialLog=localBounds(log);
+   assert(GetParent(output)==display&&GetParent(lastOutput)==display);
+   const RECT resolutionTop=localBounds(resolution),outputTop=localBounds(output);
+   assert(resolutionTop.bottom<outputTop.top);
+   SendMessageW(display,WM_VSCROLL,SB_BOTTOM,0);
+   assert(localBounds(resolution).top<resolutionTop.top&&localBounds(output).top<outputTop.top);
+   assert(localBounds(lastOutput).bottom<=localBounds(display).bottom);
+   const auto finalLog=localBounds(log);
+   assert(EqualRect(&initialLog,&finalLog));
+   assert(!(GetWindowLongPtrW(scrollbar,GWL_STYLE)&WS_VISIBLE));
+   for(int i=0;i<80;++i)view.log(L"Independent log text");
+   assert(GetWindowLongPtrW(scrollbar,GWL_STYLE)&WS_VISIBLE);
+   view.clearLog();
+   assert(!(GetWindowLongPtrW(scrollbar,GWL_STYLE)&WS_VISIBLE));
+   view.setAudioOutputs({},L"",{});
+   view.setGameResolutions({});
+  }
   {std::vector<gui::App> sortApps(13);for(size_t i=0;i<sortApps.size();++i)sortApps[i]={L"item "+std::to_wstring(i),true,false,CategoryIcon::Platform};sortApps[0].name=L"zulu";sortApps[0].selected=true;sortApps[1].name=L"Alpha";sortApps[11]={L"Zebra missing",false,false,CategoryIcon::Platform};sortApps[12]={L"apple missing",false,false,CategoryIcon::Platform};view.setApps(sortApps);HWND z=findControl(window,gui::AppFirst),a=findControl(window,gui::AppFirst+1);RECT zr{},ar{};assert(GetWindowRect(z,&zr)&&GetWindowRect(a,&ar));assert(ar.top<zr.top);assert(SendMessageW(z,BM_GETCHECK,0,0)==BST_CHECKED);assert(SendMessageW(a,BM_GETCHECK,0,0)==BST_UNCHECKED);view.toggleMissing();HWND zm=findControl(window,gui::AppFirst+11),am=findControl(window,gui::AppFirst+12);assert(GetWindowRect(zm,&zr)&&GetWindowRect(am,&ar));assert(ar.top<zr.top);view.toggleMissing();assert(findControl(window,gui::AppFirst)==z&&SendMessageW(z,BM_GETCHECK,0,0)==BST_CHECKED);}
   {
    amdgamecolors::Limits limits{{{4000,10000,100},{-100,100,1},{-30,30,1},{0,200,1},{0,200,1}}};
@@ -244,13 +341,12 @@ int main() {
    HWND edit=findControl(window,gui::ColorEditFirst+4);
    HWND slider=findControl(window,gui::ColorSliderFirst+4);
    assert(check&&unavailable&&expand&&edit&&slider);
+   const auto beforeDirty=localBounds(findControl(window,gui::DisplayPane));
    view.setProfileUnsaved(true);
-   HWND notice=findLabel(window,L"STATIC",L"Unsaved changes. Save this profile.");
-   assert(notice);
-   view.setLanguage(false);
-   assert(findLabel(window,L"STATIC",L"Ungespeicherte Änderungen. Profil speichern.")==notice);
+   assert(!findLabel(window,L"STATIC",L"Unsaved changes. Save this profile."));
+   const auto afterDirty=localBounds(findControl(window,gui::DisplayPane));
+   assert(EqualRect(&beforeDirty,&afterDirty));
    view.setProfileUnsaved(false);
-   assert(GetWindowTextLengthW(notice)==0);
    view.setLanguage(true);
    HWND requirement=findLabel(window,L"STATIC",L"Requires AMD Adrenalin Edition or an NVIDIA graphics driver.");
    RECT hintRect{},rowRect{};

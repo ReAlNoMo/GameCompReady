@@ -150,4 +150,41 @@ int main(){using namespace runner; assert(Options{}.gameTimeoutMs==180000); std:
   assert(scheduled==1 && pendingTarget.processId==123 && pendingTarget.running());
   assert(pendingTarget.verify().state==PriorityState::High);
  }
+ // A cancelled poll must not launch later apps, emit timeout errors or raise game priority.
+ {
+  bool cancelled=false;
+  int polls=0, sleeps=0, priorityCalls=0, failures=0;
+  std::vector<std::wstring> starts;
+  Dependencies deps=allRunning;
+  deps.cancelled=[&](){return cancelled;};
+  deps.running=[&](const programs::App& app){
+   if(app.id==L"Discord")++polls;
+   return app.id==L"Steam";
+  };
+  deps.start=[&](const programs::App& app,unsigned long*){starts.push_back(app.id);return true;};
+  deps.sleep=[&](unsigned){++sleeps;cancelled=true;};
+  deps.setGamePriority=[&](const programs::App&,unsigned long*){++priorityCalls;return true;};
+  auto countFailures=[&](const Event& e){
+   if(e.status==Status::Error||e.status==Status::Warning)++failures;
+  };
+  assert(!run(all,{L"CS2",L"Discord"},countFailures,fast,deps));
+  assert(starts==std::vector<std::wstring>{L"Discord"}&&polls==2&&sleeps==1);
+  assert(priorityCalls==0&&failures==0);
+
+  // The synchronous display/color preparation can finish after cancellation has been requested.
+  for(const auto* gameId:{L"CS2",L"PUBG"}){
+   auto inventory=programs::catalog();
+   for(auto& app:inventory)app.path=L"installed";
+   cancelled=false;
+   starts.clear();
+   int prepared=0;
+   assert(!run(inventory,{gameId},countFailures,fast,deps,[&](bool running){
+    assert(!running);
+    ++prepared;
+    cancelled=true;
+    return true;
+   }));
+   assert(prepared==1&&starts.empty()&&priorityCalls==0&&failures==0);
+  }
+ }
  return 0;}

@@ -115,6 +115,11 @@ bool draw(HDC dc,const RECT& bounds,UINT dpi,Icon icon,COLORREF color,int logica
    pen.SetWidth(3.2f);
    stroke(g,pen,{{9,5},{16,12},{9,19}});
    break;
+  case Icon::Stop:
+   pen.SetWidth(1.7f);
+   stroke(g,pen,{{8,2},{16,2},{22,8},{22,16},{16,22},{8,22},{2,16},{2,8},{8,2}});
+   g.FillRectangle(&fill,8.0f,8.0f,8.0f,8.0f);
+   break;
   case Icon::Check:
    pen.SetWidth(3.2f);
    stroke(g,pen,{{4,12},{9,17},{20,6}});
