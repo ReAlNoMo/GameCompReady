@@ -1,4 +1,5 @@
 #include "GameColorSession.h"
+#include "NvidiaGameColors.h"
 
 #include <windows.h>
 #include <objbase.h>
@@ -15,6 +16,11 @@ using amdgamecolors::Values;
 
 constexpr char snapshotMagic[] = "GCRCOLR";
 constexpr std::size_t identityCapacity = 1024;
+constexpr std::uint32_t nvidiaControls=(1u<<2)|(1u<<4);
+
+bool isNvidia(const std::wstring& identity) {
+ return identity.rfind(L"nvidia:",0)==0;
+}
 
 struct DiskSnapshot {
  char magic[sizeof(snapshotMagic)];
@@ -44,7 +50,7 @@ bool validIdentity(const std::wstring& identity) {
 
 bool sameState(const Snapshot& a,const Snapshot& b) {
  return a.identity==b.identity && a.values==b.values &&
-        a.legacyMaster==b.legacyMaster && a.temperatureEnabled==b.temperatureEnabled;
+        a.legacyMaster==b.legacyMaster && a.temperatureEnabled==b.temperatureEnabled && a.controls==b.controls;
 }
 
 bool withinLimits(const Values& values,const Limits& limits) {
@@ -74,11 +80,17 @@ BackupStatus readBackup(const File& file,DWORD openError,Snapshot& baseline) {
  if (!GetFileSizeEx(file.value,&size) || size.QuadPart!=sizeof(disk) ||
      !ReadFile(file.value,&disk,sizeof(disk),&bytes,nullptr) || bytes!=sizeof(disk) ||
      std::memcmp(disk.magic,snapshotMagic,sizeof(snapshotMagic))!=0 ||
-     (disk.version!=1 && disk.version!=2) || disk.enabled>(disk.version==1?1u:0u) || disk.temperatureEnabled>1) return BackupStatus::Invalid;
+     (disk.version!=1 && disk.version!=2 && disk.version!=3) || disk.temperatureEnabled>1)
+  return BackupStatus::Invalid;
 
  const wchar_t* end=std::find(std::begin(disk.identity),std::end(disk.identity),L'\0');
  if (end==std::end(disk.identity) || end==disk.identity) return BackupStatus::Invalid;
  baseline.identity.assign(static_cast<const wchar_t*>(disk.identity),end);
+ if ((disk.version==3)!=isNvidia(baseline.identity)) return BackupStatus::Invalid;
+ if (disk.version==3) {
+  if (disk.enabled==0||(disk.enabled&~nvidiaControls)||disk.temperatureEnabled) return BackupStatus::Invalid;
+  baseline.controls=disk.enabled;
+ } else if (disk.enabled>(disk.version==1?1u:0u)) return BackupStatus::Invalid;
  baseline.legacyMaster=disk.version==1?std::optional<bool>(disk.enabled!=0):std::nullopt;
  baseline.temperatureEnabled=disk.temperatureEnabled!=0;
  std::copy(std::begin(disk.colors),std::end(disk.colors),baseline.values.begin());
@@ -94,8 +106,15 @@ PublishResult publishBackup(const std::wstring& path,const Snapshot& baseline) {
  if (!validIdentity(baseline.identity)) return PublishResult::Failed;
  DiskSnapshot disk{};
  std::memcpy(disk.magic,snapshotMagic,sizeof(snapshotMagic));
- disk.version=baseline.legacyMaster.has_value()?1:2;
- disk.enabled=baseline.legacyMaster.value_or(false)?1:0;
+ if (isNvidia(baseline.identity)) {
+  if (!baseline.controls||(baseline.controls&~nvidiaControls)||baseline.temperatureEnabled||baseline.legacyMaster.has_value())
+   return PublishResult::Failed;
+  disk.version=3;
+  disk.enabled=baseline.controls;
+ } else {
+  disk.version=baseline.legacyMaster.has_value()?1:2;
+  disk.enabled=baseline.legacyMaster.value_or(false)?1:0;
+ }
  disk.temperatureEnabled=baseline.temperatureEnabled?1:0;
  std::copy(baseline.values.begin(),baseline.values.end(),std::begin(disk.colors));
  std::copy(baseline.identity.begin(),baseline.identity.end(),disk.identity);
@@ -134,7 +153,7 @@ HANDLE openBackup(const std::wstring& path) {
 }
 
 bool canRestore(const Snapshot& current,const Limits& limits,const Snapshot& baseline) {
- return current.identity==baseline.identity && withinLimits(baseline.values,limits);
+ return current.identity==baseline.identity && current.controls==baseline.controls && withinLimits(baseline.values,limits);
 }
 
 bool inspectHardware(const Backend& backend,Snapshot& snapshot,Limits& limits) {
@@ -155,12 +174,20 @@ bool restoreChecked(const Backend& backend,const Snapshot& baseline) {
  return writeHardware(backend,baseline) && inspectHardware(backend,current,limits) && sameState(current,baseline);
 }
 
-const Backend systemBackend{amdgamecolors::inspect,amdgamecolors::apply};
+const Backend amdBackend{amdgamecolors::inspect,amdgamecolors::apply};
+const Backend nvidiaBackend{nvidiagamecolors::inspect,nvidiagamecolors::apply};
 const Backend legacyBackend{amdgamecolors::inspectLegacy,amdgamecolors::applyLegacy};
 }
 
-ApplyResult apply(const std::wstring& path,const Values& values) {
- return apply(path,values,systemBackend);
+Vendor detect(Values& defaults,Limits& limits) {
+ if(amdgamecolors::detect(defaults,limits))return Vendor::AMD;
+ if(nvidiagamecolors::detect(defaults,limits))return Vendor::NVIDIA;
+ return Vendor::None;
+}
+
+ApplyResult apply(const std::wstring& path,const Values& values,Vendor vendor) {
+ if(vendor==Vendor::None)return ApplyResult::Unsupported;
+ return apply(path,values,vendor==Vendor::NVIDIA?nvidiaBackend:amdBackend);
 }
 
 ApplyResult apply(const std::wstring& path,const Values& values,const Backend& backend) {
@@ -178,11 +205,13 @@ ApplyResult apply(const std::wstring& path,const Values& values,const Backend& b
  Snapshot baseline;
  Limits limits{};
  if (!inspectHardware(backend,baseline,limits) || !validIdentity(baseline.identity) ||
-     !withinLimits(baseline.values,limits) || !withinLimits(values,limits))
+     !withinLimits(baseline.values,limits))
   return ApplyResult::Unsupported;
  Snapshot target=baseline;
- target.temperatureEnabled=baseline.temperatureEnabled || values[0]!=baseline.values[0];
- target.values=values;
+ for(std::size_t i=0;i<values.size();++i)
+  if(baseline.controls&(1u<<i))target.values[i]=values[i];
+ if(!withinLimits(target.values,limits))return ApplyResult::Unsupported;
+ if(baseline.controls&1u)target.temperatureEnabled=baseline.temperatureEnabled || target.values[0]!=baseline.values[0];
  if (sameState(baseline,target)) return ApplyResult::Applied;
 
  const auto published=publishBackup(path,baseline);
@@ -205,8 +234,8 @@ ApplyResult apply(const std::wstring& path,const Values& values,const Backend& b
 }
 
 namespace {
-RestoreResult restoreFromBackup(const std::wstring& path,const Backend& backend,const Backend& legacy) {
- if (!std::filesystem::path(path).is_absolute() || !backend.inspect || !backend.apply)
+RestoreResult restoreFromBackup(const std::wstring& path,const Backend& amd,const Backend& nvidia,const Backend& legacy) {
+ if (!std::filesystem::path(path).is_absolute())
   return RestoreResult::Failed;
  const File lock(lockSession(path));
  if (!lock.valid())
@@ -218,17 +247,19 @@ RestoreResult restoreFromBackup(const std::wstring& path,const Backend& backend,
  Snapshot baseline;
  const auto status=readBackup(backup,openError,baseline);
  if (status==BackupStatus::Missing) return RestoreResult::NothingSaved;
- return status==BackupStatus::Valid && restoreChecked(baseline.legacyMaster.has_value()?legacy:backend,baseline)
-        && removeBackup(backup) ? RestoreResult::Restored : RestoreResult::Failed;
+ if (status!=BackupStatus::Valid)return RestoreResult::Failed;
+ const auto& backend=isNvidia(baseline.identity)?nvidia:baseline.legacyMaster.has_value()?legacy:amd;
+ return backend.inspect && backend.apply && restoreChecked(backend,baseline) && removeBackup(backup)
+     ?RestoreResult::Restored:RestoreResult::Failed;
 }
 }
 
 RestoreResult restore(const std::wstring& path) {
  amdgamecolors::Operation operation;
- return restoreFromBackup(path,systemBackend,legacyBackend);
+ return restoreFromBackup(path,amdBackend,nvidiaBackend,legacyBackend);
 }
 
 RestoreResult restore(const std::wstring& path,const Backend& backend) {
- return restoreFromBackup(path,backend,backend);
+ return restoreFromBackup(path,backend,backend,backend);
 }
 }

@@ -55,13 +55,13 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 ## Lists and game resolutions
 
 - Group the display cards under Display Options. Show the Windows main display’s graphics adapter below its original resolution.
-- Place Game Custom Colors below the game resolution card. Show the localized AMD Adrenalin installation requirement below the heading. Give each row the same gamepad icon and text alignment as the resolution list. Keep one game editor expanded at a time, synchronize sliders with numeric input, and keep unavailable games visible with disabled checkboxes and localized support labels.
+- Place Game Custom Colors below the game resolution card. Show the localized AMD Adrenalin or NVIDIA graphics driver requirement below the heading, and show only the controls available for the active display. Give each row the same gamepad icon and text alignment as the resolution list. Keep one game editor expanded at a time, synchronize sliders with numeric input, and keep unavailable games visible with disabled checkboxes and localized support labels.
 
 - Sort entries alphabetically within each group. Use orange semibold group headings and regular-weight app names, including for unavailable apps. A disabled checkbox must leave the app name readable.
 - Space the checkbox, category icon and app name consistently. Wrap long names as needed and measure row heights so text and borders fit. Avoid overlapping or clipping adjacent rows. Keep hover, selection and focus distinct.
 - Display game resolutions with a gamepad icon and the format `Game | Width × Height`. Hide the refresh rate in this list. When Windows rejects the mode on the main display, append `(not supported)` or `(nicht unterstützt)` and disable its checkbox. Clearly label missing resolutions and modes that cannot be checked.
-- Put missing apps in their own collapsible section and explain that detection can miss installed apps. When the section expands or collapses, move and redraw only the affected controls.
-- In narrow windows, stack applications, resolutions and the launch log. Allow resolution rows to wrap.
+- Put missing apps in their own collapsible section inside the Apps scroll area. Scroll the app list inside its card, keep the heading and count visible and avoid moving the profile, display and launch-log areas when the list is expanded.
+- Use a default main window width of 1070 logical pixels, fitted to the monitor. Keep the profile and status areas fixed. Align the right edges of the display and log cards with the profile card, even when a panel has overflow. In narrow windows, stack the Apps and Display areas and handle any overflow inside each area. Allow resolution rows to wrap. The main window has no outer scrollbar.
 
 ## Dropdowns and dialogs
 

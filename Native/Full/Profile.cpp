@@ -27,8 +27,8 @@ bool exists(const std::wstring& path){
  throw std::runtime_error("profile attributes");
 }
 
-void decodeGameColors(const J& item,Profile& profile){
- for(const auto& [id,entry]:get(item,L"GameColors").o){
+void decodeGameColors(const J& object,std::map<std::wstring,GameColor>& colors){
+ for(const auto& [id,entry]:object.o){
   const auto& enabled=get(entry,L"Enabled");
   const auto& values=get(entry,L"Values");
   if(id.empty()||enabled.type!=L'b'||values.type!=L'a'||values.a.size()!=5)continue;
@@ -41,12 +41,12 @@ void decodeGameColors(const J& item,Profile& profile){
    try{color.values[i]=std::stoi(number.s,&end);}catch(const std::exception&){valid=false;break;}
    if(end!=number.s.size()){valid=false;break;}
   }
-  if(valid)profile.gameColors.emplace(id,color);
+  if(valid)colors.emplace(id,color);
  }
 }
-std::wstring encodeGameColors(const Profile& profile){
+std::wstring encodeGameColors(const std::map<std::wstring,GameColor>& colors){
  std::wstring result=L"{";
- for(const auto& [id,color]:profile.gameColors){
+ for(const auto& [id,color]:colors){
   if(result.size()>1)result+=L",";
   result+=quote(id)+L":{\"Enabled\":"+(color.enabled?L"true":L"false")+L",\"Values\":[";
   for(size_t i=0;i<color.values.size();++i){
@@ -70,7 +70,8 @@ Profile decodeProfile(const J& item){
  const auto cs2=profile.applyResolutions.find(L"CS2");
  if(cs2!=profile.applyResolutions.end())profile.applyResolution=cs2->second;
  else profile.applyResolutions[L"CS2"]=profile.applyResolution;
- decodeGameColors(item,profile);
+ decodeGameColors(get(item,L"GameColors"),profile.gameColors);
+ decodeGameColors(get(item,L"NvidiaGameColors"),profile.nvidiaGameColors);
  return profile;
 }
 
@@ -109,7 +110,9 @@ std::wstring encodeProfiles(const std::vector<Profile>& profiles){
      +L",\"ApplyGameResolutions\":{\"CS2\":"+cs2;
   for(const auto& [id,enabled]:profile.applyResolutions)
    if(id!=L"CS2")out+=L","+quote(id)+L":"+(enabled?L"true":L"false");
-  out+=L"},\"GameColors\":"+encodeGameColors(profile)+L",\"Apps\":[";
+  out+=L"},\"GameColors\":"+encodeGameColors(profile.gameColors);
+  if(!profile.nvidiaGameColors.empty())out+=L",\"NvidiaGameColors\":"+encodeGameColors(profile.nvidiaGameColors);
+  out+=L",\"Apps\":[";
   bool first=true;
   for(const auto& id:profile.apps){
    if(!first)out+=L",";
@@ -175,17 +178,20 @@ std::vector<Profile> decodeTransfer(const J& object){
   const auto& resolution=get(item,L"ApplyGameResolution");
   const auto& resolutions=get(item,L"ApplyGameResolutions");
   const auto& colors=get(item,L"GameColors");
-  if(item.type!=L'o'||item.o.size()!=5||name.type!=L's'||!validProfileName(name.s)||
+  const auto& nvidiaColors=get(item,L"NvidiaGameColors");
+  const bool hasNvidia=item.o.find(L"NvidiaGameColors")!=item.o.end();
+  if(item.type!=L'o'||item.o.size()!=(hasNvidia?6u:5u)||(hasNvidia&&nvidiaColors.type!=L'o')||name.type!=L's'||!validProfileName(name.s)||
      !names.insert(name.s).second||apps.type!=L'a'||resolution.type!=L'b'||resolutions.type!=L'o'||colors.type!=L'o')
    throw std::runtime_error("invalid profile");
   for(const auto& app:apps.a)
    if(app.type!=L's'||!validAppId(app.s))throw std::runtime_error("invalid app id");
   for(const auto& [id,mode]:resolutions.o)
    if(!validAppId(id)||mode.type!=L'b')throw std::runtime_error("invalid resolution setting");
-  for(const auto& [id,color]:colors.o)
+  for(const auto* fields:{&colors,&nvidiaColors})for(const auto& [id,color]:fields->o)
    if(!validAppId(id)||color.type!=L'o'||color.o.size()!=2)throw std::runtime_error("invalid color setting");
   auto profile=decodeProfile(item);
-  if(profile.applyResolution!=resolution.b||profile.gameColors.size()!=colors.o.size())
+  if(profile.applyResolution!=resolution.b||profile.gameColors.size()!=colors.o.size()||
+     profile.nvidiaGameColors.size()!=nvidiaColors.o.size())
    throw std::runtime_error("invalid display setting");
   profiles.push_back(std::move(profile));
  }

@@ -1,3 +1,5 @@
+#include "LauncherPane.h"
+
 #include "Gui.h"
 #include "CheckboxStyle.h"
 #include "ControlFocus.h"
@@ -12,9 +14,11 @@ namespace { WNDPROC staticProc=nullptr; LRESULT CALLBACK clickableStatic(HWND h,
 namespace {
 constexpr int displayHeadingSpace=26, displayAdapterSpace=22;
 constexpr int displayDetailsSpace=displayHeadingSpace+displayAdapterSpace;
-constexpr int colorEditorLine=27,colorEditorHeight=colorEditorLine*5+8;
+constexpr int colorEditorLine=27;
 constexpr COLORREF colorPanel=RGB(30,33,38);
 constexpr int profileNoticeSpace=23;
+constexpr wchar_t colorRequirementEn[]=L"Requires AMD Adrenalin Edition or an NVIDIA graphics driver.";
+constexpr wchar_t colorRequirementDe[]=L"Erfordert AMD Adrenalin Edition oder einen NVIDIA-Grafiktreiber.";
 constexpr const wchar_t* colorNamesEn[]={L"Color temperature",L"Brightness",L"Hue",L"Contrast",L"Saturation"};
 constexpr const wchar_t* colorNamesDe[]={L"Farbtemperatur",L"Helligkeit",L"Farbton",L"Kontrast",L"Sättigung"};
 constexpr wchar_t scrollClass[] = L"MiniScripts.CS2Launcher.DarkLogScroll";
@@ -145,8 +149,13 @@ LRESULT CALLBACK darkScrollProc(HWND bar,UINT msg,WPARAM wp,LPARAM lp){HWND edit
 LRESULT CALLBACK logEditProc(HWND edit,UINT msg,WPARAM wp,LPARAM lp){LRESULT result=CallWindowProcW(logOriginal,edit,msg,wp,lp);if(msg==WM_MOUSEWHEEL||msg==WM_KEYUP||msg==WM_VSCROLL||msg==WM_SIZE||msg==WM_SETTEXT||msg==EM_REPLACESEL){HWND bar=reinterpret_cast<HWND>(GetPropW(edit,L"CS2DarkLogScroll"));if(bar)InvalidateRect(bar,nullptr,FALSE);}return result;}
 }
 View::~View(){if(font_)DeleteObject(font_);if(appFont_)DeleteObject(appFont_);if(titleFont_)DeleteObject(titleFont_);if(valueFont_)DeleteObject(valueFont_);if(headingFont_)DeleteObject(headingFont_);if(sectionFont_)DeleteObject(sectionFont_);}
-HWND View::make(const wchar_t* type,const wchar_t* text,DWORD style,int id){HWND h=CreateWindowExW(0,type,text,WS_CHILD|WS_VISIBLE|((wcscmp(type,L"BUTTON")==0 && (style & BS_TYPEMASK)==BS_PUSHBUTTON)?((style & ~BS_TYPEMASK)|BS_OWNERDRAW):style),0,0,10,10,parent_,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),instance_,nullptr);SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font_),TRUE);return h;}
-void View::create(HWND p,HINSTANCE i){parent_=p;instance_=i;hover_=std::make_unique<hover::Tracker>(p);font_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); appFont_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); titleFont_=CreateFontW(-28,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); valueFont_=CreateFontW(-21,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");headingFont_=CreateFontW(-16,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");sectionFont_=CreateFontW(-14,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); for(auto& group:groups_)group=make(L"STATIC",L"",SS_NOPREFIX,0);title_=make(L"STATIC",L"GameCompReady",SS_OWNERDRAW,Title); SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);version_=make(L"STATIC",L"Native Entwicklungsversion",0,0);diagnostic_=make(L"BUTTON",L"Informationen",BS_PUSHBUTTON,Diagnostics);language_=make(L"BUTTON",L"DE",BS_PUSHBUTTON,Language);scan_=make(L"BUTTON",L"Installierte Programme suchen",BS_PUSHBUTTON,Scan);profileLabel_=make(L"STATIC",L"Profil:",0,0);profileNotice_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX|SS_ENDELLIPSIS,0);appsTitle_=make(L"STATIC",L"Programme",0,0);appsCount_=make(L"STATIC",L"",0,0);missingToggle_=make(L"BUTTON",L"",BS_PUSHBUTTON,MissingToggle);profile_=make(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,Profile);comboOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(profile_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(darkComboProc)));name_=make(L"EDIT",L"",WS_BORDER|ES_AUTOHSCROLL,ProfileName);nameOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(name_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(nameEditProc)));create_=make(L"BUTTON",L"+",BS_PUSHBUTTON,ProfileCreate);save_=make(L"BUTTON",L"Speichern",BS_PUSHBUTTON,ProfileSave);del_=make(L"BUTTON",L"Löschen",BS_PUSHBUTTON,ProfileDelete);apply_=make(L"BUTTON",L"CS2-Auflösung übernehmen",BS_AUTOCHECKBOX,ApplyResolution);checkboxstyle::attach(apply_);game_=make(L"STATIC",L"CS2-Auflösung: –",0,0);original_=make(L"STATIC",L"Ursprüngliche Auflösung",0,0);displayHeading_=make(L"STATIC",L"Anzeigeoptionen",0,0);displayAdapter_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX|SS_ENDELLIPSIS,0);gameNumber_=make(L"STATIC",L"–",0,0);originalNumber_=make(L"STATIC",L"–",0,0);gameHint_=make(L"STATIC",L"",0,0);originalHint_=make(L"STATIC",L"",0,0);logTitle_=make(L"STATIC",L"Startprotokoll",0,0);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);log_=logview::create(parent_,instance_,0,font_);richLog_=log_!=nullptr;if(!log_){log_=make(L"EDIT",L"",WS_BORDER|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,0);if(log_)SetWindowTextW(log_,L"Farbiges Protokoll nicht verfügbar / Colored log unavailable.\r\n");}WNDCLASSW sc{};sc.lpfnWndProc=darkScrollProc;sc.hInstance=instance_;sc.lpszClassName=scrollClass;sc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));RegisterClassW(&sc);logScroll_=CreateWindowExW(0,scrollClass,L"",WS_CHILD|WS_VISIBLE,0,0,10,10,parent_,nullptr,instance_,nullptr);SetWindowLongPtrW(logScroll_,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(log_));SetPropW(log_,L"CS2DarkLogScroll",logScroll_);logOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(log_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(logEditProc)));statusLabel_=make(L"STATIC",L"Status",0,0);summary_=make(L"STATIC",L"",SS_RIGHT,0);status_=make(L"STATIC",L"Bereit",0,0);shortcut_=make(L"BUTTON",L"Desktoplink",BS_PUSHBUTTON,Shortcut);settings_=make(L"BUTTON",L"Einstellungen",BS_PUSHBUTTON,Settings);restore_=make(L"BUTTON",L"Anzeige zurücksetzen",BS_PUSHBUTTON,Restore);run_=make(L"BUTTON",L"RUN",BS_PUSHBUTTON,Run); for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{groups_[0],groups_[1],groups_[2],groups_[3],groups_[4],game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE); HMODULE lib=LoadLibraryExW(L"comctl32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32); if(lib){auto address=GetProcAddress(lib,"InitCommonControlsEx"); using InitFn=BOOL(WINAPI*)(const INITCOMMONCONTROLSEX*); InitFn init=nullptr; static_assert(sizeof(init)==sizeof(address),"pointer size");std::memcpy(&init,&address,sizeof(init));INITCOMMONCONTROLSEX initInfo{sizeof(initInfo),ICC_WIN95_CLASSES};if(init)init(&initInfo);tooltip_=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,parent_,nullptr,instance_,nullptr); hover_->attachAction(missingToggle_);hover_->attachAction(scan_);hover_->attachAction(profile_);hover_->attachAction(name_);hover_->attachRowPart(apply_,0,apply_);HWND controls[]={create_,save_,del_,settings_,shortcut_,restore_,run_,diagnostic_,language_};for(HWND control:controls){hover_->attachAction(control);TOOLINFOW tool{};tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tool.uFlags=TTF_IDISHWND|TTF_SUBCLASS;tool.hwnd=parent_;tool.uId=reinterpret_cast<UINT_PTR>(control);tool.lpszText=const_cast<wchar_t*>(L" ");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tool));} TOOLINFOW missingTip{};missingTip.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));missingTip.uFlags=TTF_IDISHWND|TTF_SUBCLASS;missingTip.hwnd=parent_;missingTip.uId=reinterpret_cast<UINT_PTR>(missingToggle_);missingTip.lpszText=const_cast<wchar_t*>(L"Nicht gefunden; kann installiert sein");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&missingTip)); TOOLINFOW logo{};logo.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));logo.uFlags=TTF_SUBCLASS;logo.hwnd=parent_;logo.uId=1;logo.lpszText=const_cast<wchar_t*>(L"GameCompReady");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&logo));}}
+HWND View::make(const wchar_t* type,const wchar_t* text,DWORD style,int id,HWND owner){HWND h=CreateWindowExW(0,type,text,WS_CHILD|WS_VISIBLE|((wcscmp(type,L"BUTTON")==0 && (style & BS_TYPEMASK)==BS_PUSHBUTTON)?((style & ~BS_TYPEMASK)|BS_OWNERDRAW):style),0,0,10,10,owner?owner:parent_,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),instance_,nullptr);SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(font_),TRUE);return h;}
+bool View::create(HWND p,HINSTANCE i){parent_=p;instance_=i;
+appPane_.window=launcherpane::create(p,i,AppsPane,this,paneInput);
+displayPane_.window=launcherpane::create(p,i,DisplayPane,this,paneInput);
+if(!appPane_.window||!displayPane_.window)return false;
+hover_=std::make_unique<hover::Tracker>(p);
+appsHover_=std::make_unique<hover::Tracker>(appPane_.window);font_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); appFont_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); titleFont_=CreateFontW(-28,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); valueFont_=CreateFontW(-21,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");headingFont_=CreateFontW(-16,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");sectionFont_=CreateFontW(-14,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); for(auto& group:groups_)group=make(L"STATIC",L"",SS_NOPREFIX,0,appPane_.window);title_=make(L"STATIC",L"GameCompReady",SS_OWNERDRAW,Title); SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);version_=make(L"STATIC",L"Native Entwicklungsversion",0,0);diagnostic_=make(L"BUTTON",L"Informationen",BS_PUSHBUTTON,Diagnostics);language_=make(L"BUTTON",L"DE",BS_PUSHBUTTON,Language);scan_=make(L"BUTTON",L"Installierte Programme suchen",BS_PUSHBUTTON,Scan);profileLabel_=make(L"STATIC",L"Profil:",0,0);profileNotice_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX|SS_ENDELLIPSIS,0);appsTitle_=make(L"STATIC",L"Programme",0,0);appsCount_=make(L"STATIC",L"",0,0);missingToggle_=make(L"BUTTON",L"",BS_PUSHBUTTON,MissingToggle,appPane_.window);profile_=make(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,Profile);comboOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(profile_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(darkComboProc)));name_=make(L"EDIT",L"",WS_BORDER|ES_AUTOHSCROLL,ProfileName);nameOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(name_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(nameEditProc)));create_=make(L"BUTTON",L"+",BS_PUSHBUTTON,ProfileCreate);save_=make(L"BUTTON",L"Speichern",BS_PUSHBUTTON,ProfileSave);del_=make(L"BUTTON",L"Löschen",BS_PUSHBUTTON,ProfileDelete);apply_=make(L"BUTTON",L"CS2-Auflösung übernehmen",BS_AUTOCHECKBOX,ApplyResolution);checkboxstyle::attach(apply_);game_=make(L"STATIC",L"CS2-Auflösung: –",0,0,displayPane_.window);original_=make(L"STATIC",L"Ursprüngliche Auflösung",0,0,displayPane_.window);displayHeading_=make(L"STATIC",L"Anzeigeoptionen",0,0,displayPane_.window);displayAdapter_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX|SS_ENDELLIPSIS,0,displayPane_.window);gameNumber_=make(L"STATIC",L"–",0,0,displayPane_.window);originalNumber_=make(L"STATIC",L"–",0,0,displayPane_.window);gameHint_=make(L"STATIC",L"",0,0,displayPane_.window);originalHint_=make(L"STATIC",L"",0,0,displayPane_.window);logTitle_=make(L"STATIC",L"Startprotokoll",0,0,displayPane_.window);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);log_=logview::create(displayPane_.window,instance_,0,font_);richLog_=log_!=nullptr;if(!log_){log_=make(L"EDIT",L"",WS_BORDER|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,0);if(log_)SetWindowTextW(log_,L"Farbiges Protokoll nicht verfügbar / Colored log unavailable.\r\n");}WNDCLASSW sc{};sc.lpfnWndProc=darkScrollProc;sc.hInstance=instance_;sc.lpszClassName=scrollClass;sc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));RegisterClassW(&sc);logScroll_=CreateWindowExW(0,scrollClass,L"",WS_CHILD|WS_VISIBLE,0,0,10,10,displayPane_.window,nullptr,instance_,nullptr);SetWindowLongPtrW(logScroll_,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(log_));SetPropW(log_,L"CS2DarkLogScroll",logScroll_);logOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(log_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(logEditProc)));statusLabel_=make(L"STATIC",L"Status",0,0);summary_=make(L"STATIC",L"",SS_RIGHT,0);status_=make(L"STATIC",L"Bereit",0,0);shortcut_=make(L"BUTTON",L"Desktoplink",BS_PUSHBUTTON,Shortcut);settings_=make(L"BUTTON",L"Einstellungen",BS_PUSHBUTTON,Settings);restore_=make(L"BUTTON",L"Anzeige zurücksetzen",BS_PUSHBUTTON,Restore);run_=make(L"BUTTON",L"RUN",BS_PUSHBUTTON,Run); for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{groups_[0],groups_[1],groups_[2],groups_[3],groups_[4],game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE); HMODULE lib=LoadLibraryExW(L"comctl32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32); if(lib){auto address=GetProcAddress(lib,"InitCommonControlsEx"); using InitFn=BOOL(WINAPI*)(const INITCOMMONCONTROLSEX*); InitFn init=nullptr; static_assert(sizeof(init)==sizeof(address),"pointer size");std::memcpy(&init,&address,sizeof(init));INITCOMMONCONTROLSEX initInfo{sizeof(initInfo),ICC_WIN95_CLASSES};if(init)init(&initInfo);tooltip_=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,parent_,nullptr,instance_,nullptr); appsHover_->attachAction(missingToggle_);hover_->attachAction(scan_);hover_->attachAction(profile_);hover_->attachAction(name_);HWND controls[]={create_,save_,del_,settings_,shortcut_,restore_,run_,diagnostic_,language_};for(HWND control:controls){hover_->attachAction(control);TOOLINFOW tool{};tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tool.uFlags=TTF_IDISHWND|TTF_SUBCLASS;tool.hwnd=parent_;tool.uId=reinterpret_cast<UINT_PTR>(control);tool.lpszText=const_cast<wchar_t*>(L" ");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tool));} TOOLINFOW missingTip{};missingTip.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));missingTip.uFlags=TTF_IDISHWND|TTF_SUBCLASS;missingTip.hwnd=appPane_.window;missingTip.uId=reinterpret_cast<UINT_PTR>(missingToggle_);missingTip.lpszText=const_cast<wchar_t*>(L"Nicht gefunden; kann installiert sein");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&missingTip)); TOOLINFOW logo{};logo.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));logo.uFlags=TTF_SUBCLASS;logo.hwnd=parent_;logo.uId=1;logo.lpszText=const_cast<wchar_t*>(L"GameCompReady");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&logo));}return true;}
 void View::layout(int w,int h){
  UINT dpi=GetDpiForWindow(parent_);if(!dpi)dpi=96;
  if(dpi!=dpi_){dpi_=dpi;
@@ -157,158 +166,259 @@ void View::layout(int w,int h){
  titleFont_=CreateFontW(-MulDiv(28,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  headingFont_=CreateFontW(-MulDiv(16,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");sectionFont_=CreateFontW(-MulDiv(14,dpi,96),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  EnumChildWindows(parent_,[](HWND child,LPARAM value)->BOOL{SendMessageW(child,WM_SETFONT,static_cast<WPARAM>(value),TRUE);return TRUE;},reinterpret_cast<LPARAM>(font_));SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{groups_[0],groups_[1],groups_[2],groups_[3],groups_[4],game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND label:labels_)SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(appFont_),TRUE);if(colorHeading_)SendMessageW(colorHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(old)DeleteObject(old);if(oldApp)DeleteObject(oldApp);if(oldTitle)DeleteObject(oldTitle);if(oldValue)DeleteObject(oldValue);if(oldHeading)DeleteObject(oldHeading);if(oldSection)DeleteObject(oldSection);}
- w=MulDiv(w,96,dpi);h=MulDiv(h,96,dpi);logicalWidth_=w;int viewport=h;const bool compactHeader=w<460;headerOffset_=compactHeader?62:w<710?44:0;
- const int margin=24,gap=12;
- const bool stacked=w<710;
+ w=MulDiv(w,96,dpi);
+ h=MulDiv(h,96,dpi);
+ constexpr int margin=24,gap=12;
+ const bool stacked=w<710,compactHeader=w<460;
+ const int headerOffset=compactHeader?62:stacked?44:0;
+ const int nameOffset=w<410?44:0;
+ const int profileOffset=nameOffset+profileNoticeSpace;
+ const int footerOffset=w<460?50:0;
  const int left=stacked?w-2*margin:std::max(180,(w-2*margin-gap)*45/100);
- const int rx=stacked?margin:margin+left+gap,rw=std::max(100,w-rx-margin);
- const int nameOffset=w<410?44:0, profileOffset=nameOffset+profileNoticeSpace;
- int footerOffset=w<460?50:0;int visibleHeight=0,missingHeight=0;rowHeights_.assign(apps_.size(),35);int measureLeft=left;HDC measureDC=GetDC(parent_);HGDIOBJ measureOld=measureDC?SelectObject(measureDC,appFont_):nullptr;for(size_t i=0;i<apps_.size();++i){wchar_t text[512]{};GetWindowTextW(labels_[i],text,512);RECT needed{0,0,std::max(1,MulDiv(measureLeft-90,dpi_,96)),0};if(measureDC){DrawTextW(measureDC,text,-1,&needed,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX);int logical=MulDiv(needed.bottom,96,dpi_);rowHeights_[i]=std::max(35,logical+16);}}if(measureDC){if(measureOld)SelectObject(measureDC,measureOld);ReleaseDC(parent_,measureDC);}bool groupPresent[5]{};for(size_t i=0;i<appDefinitions_.size();++i){if(!appDefinitions_[i].available){missingHeight+=rowHeights_[i]+4;continue;}int group=(i<2||i>=11)?0:i<4?1:(i==5||i==6)?3:i<9?2:4;groupPresent[group]=true;visibleHeight+=rowHeights_[i]+4;}int groupsCount=0;for(bool present:groupPresent)if(present)++groupsCount;int listBottom=240+visibleHeight+groupsCount*23+36+(missingExpanded_?missingHeight:0);resolutionLogY_=(resolutionRows_.empty()?462:std::max(462,358+static_cast<int>(resolutionRows_.size())*56+18))+displayDetailsSpace;leftPanelHeight_=listBottom-176+16;
- const int colorRequirementHeight=rw<400?38:22;
- colorRowHeight_=rw<330?42:32;
- colorTop_=resolutionLogY_-12;
- colorHeight_=colorHeading_?colorRequirementHeight+(colorRows_.empty()?58:
-     36+static_cast<int>(colorRows_.size())*colorRowHeight_+(colorOpen_>=0?colorEditorHeight:0)):0;
- if(colorHeight_)resolutionLogY_+=colorHeight_+12;
- rightOffset_=stacked?leftPanelHeight_+gap:0;
- int rightBottom=rightOffset_+resolutionLogY_+250;contentHeight_=std::max(h,std::max({970,listBottom+150,rightBottom+150})+headerOffset_+footerOffset+profileOffset);h=contentHeight_-headerOffset_-footerOffset-profileOffset;
- scrollY_=std::clamp(scrollY_,0,std::max(0,contentHeight_-viewport));
- SCROLLINFO si{sizeof(si),SIF_RANGE|SIF_PAGE|SIF_POS,0,contentHeight_-1,static_cast<UINT>(viewport),scrollY_,0};
- SCROLLINFO previous{sizeof(previous),SIF_RANGE|SIF_PAGE|SIF_POS,0,0,0,0,0};
- if(!GetScrollInfo(parent_,SB_VERT,&previous)||previous.nMax!=si.nMax
-     ||previous.nPage!=si.nPage||previous.nPos!=si.nPos)SetScrollInfo(parent_,SB_VERT,&si,TRUE);
- auto place=[this,profileOffset](HWND x,int a,int b,int c,int d){int left=MulDiv(a,dpi_,96),top=MulDiv(b+(b>=101?headerOffset_:0)+(b>=176&&x!=profileNotice_?profileOffset:0)-scrollY_,dpi_,96),width=std::max(1,MulDiv(c,dpi_,96)),height=std::max(1,MulDiv(d,dpi_,96));RECT old{};GetWindowRect(x,&old);MapWindowPoints(nullptr,parent_,reinterpret_cast<POINT*>(&old),2);if(old.left!=left||old.top!=top||old.right-old.left!=width||(x!=profile_&&old.bottom-old.top!=height))SetWindowPos(x,nullptr,left,top,width,height,SWP_NOZORDER|SWP_NOACTIVATE);};
- const int scanWidth=compactHeader?std::min(246,std::max(1,w-2*margin-100)):246;
- const int scanLeft=w-margin-scanWidth-(headerOffset_?0:98);
- const int titleRight=compactHeader?w-margin:headerOffset_?w-margin-96:scanLeft-8;
- const int titleWidth=titleRight-(margin+44);
- place(title_,margin+44,27,std::max(1,std::min(300,titleWidth)),36);
- place(version_,margin,70,compactHeader?w-2*margin:headerOffset_?std::max(40,w-292):340,20);
- place(language_,compactHeader?margin:w-margin-88,compactHeader?92:33,88,36);
- place(scan_,scanLeft,compactHeader?92:headerOffset_?74:33,scanWidth,36);
- const int profileNameX=margin+std::max(180,(w-60)*45/100)+gap;
- place(profileLabel_,margin+12,120,52,22);place(profile_,margin+64,114,nameOffset?w-margin-88:profileNameX-margin-76,250);const int profileHeight=MulDiv(26,dpi_,96);if(SendMessageW(profile_,CB_GETITEMHEIGHT,static_cast<WPARAM>(-1),0)!=profileHeight)SendMessageW(profile_,CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),profileHeight);place(name_,nameOffset?margin+12:profileNameX,114+nameOffset,nameOffset?w-210:std::max(80,w-profileNameX-margin-154),32);place(create_,w-margin-150,114+nameOffset,42,32);place(save_,w-margin-100,114+nameOffset,42,32);place(del_,w-margin-50,114+nameOffset,42,32);
- place(profileNotice_,margin+12,158+nameOffset,w-2*margin-24,20);
- place(appsTitle_,margin+16,190,left-32,22);place(appsCount_,margin+16,212,left-32,20);int y=240;std::vector<hover::Row> rows(apps_.size()+1);rowPositions_.assign(apps_.size(),-1);
- auto showRow=[&](size_t i){
-  rowPositions_[i]=y;
-  int rowHeight=rowHeights_[i];
-  place(apps_[i],margin+16,y+(rowHeight-28)/2,22,28);
-  if(icons_[i])place(icons_[i],margin+42,y+(rowHeight-16)/2,16,16);
-  place(labels_[i],margin+66,y+5,left-90,rowHeight-10);
-  for(HWND child:{apps_[i],icons_[i],labels_[i]})setVisible(child,true);
-  int top=y-1+headerOffset_+profileOffset-scrollY_;
-  RECT rect{MulDiv(32,dpi_,96),MulDiv(top,dpi_,96),MulDiv(32+left-16,dpi_,96),MulDiv(top+rowHeight,dpi_,96)};
-  rows[i]={rect,apps_[i]};
-  y+=rowHeight+4;
+ const int rx=stacked?margin:margin+left+gap,rw=std::max(1,w-rx-margin);
+ const int mainTop=176+headerOffset+profileOffset;
+ const int mainBottom=std::max(mainTop+40,h-121-footerOffset);
+ const int mainHeight=mainBottom-mainTop;
+ const int leftHeight=stacked?(mainHeight-gap)*46/100:mainHeight;
+ const int rightTop=stacked?mainTop+leftHeight+gap:mainTop;
+ const int leftPaneWidth=std::max(1,left-12),rightPaneHeight=std::max(1,mainBottom-rightTop);
+ const int appWidth=std::max(1,leftPaneWidth-17);
+ const int minimumRightContentWidth=std::max(1,rw-14);
+ auto px=[this](int value){return MulDiv(value,dpi_,96);};
+ auto place=[&](HWND control,int x,int y,int width,int height,Pane* pane=nullptr){
+  if(!control)return;
+  RECT old{};
+  GetWindowRect(control,&old);
+  MapWindowPoints(nullptr,GetParent(control),reinterpret_cast<POINT*>(&old),2);
+  const int left=px(x),top=px(y)-(pane?pane->offset:0),cx=std::max(1,px(width)),cy=std::max(1,px(height));
+  if(old.left==left&&old.top==top&&old.right-old.left==cx&&(control==profile_||old.bottom-old.top==cy))return;
+  SetWindowPos(control,nullptr,left,top,cx,cy,SWP_NOZORDER|SWP_NOACTIVATE|(pane?SWP_NOREDRAW:0));
+  if(pane)pane->dirty=true;
  };
- if(!missingExpanded_)for(size_t i=0;i<apps_.size();++i)if(!appDefinitions_[i].available)
-  for(HWND child:{apps_[i],icons_[i],labels_[i]})setVisible(child,false);
- std::vector<size_t> order;order.reserve(apps_.size());for(size_t i=0;i<apps_.size();++i)order.push_back(i);std::stable_sort(order.begin(),order.end(),[this](size_t a,size_t b){return _wcsicmp(appDefinitions_[a].name.c_str(),appDefinitions_[b].name.c_str())<0;});
- for(int group=0;group<5;++group){bool any=false;for(size_t i:order){int g=(i<2||i>=11)?0:i<4?1:(i==5||i==6)?3:i<9?2:4;if(g!=group||!appDefinitions_[i].available)continue;if(!any){place(groups_[group],margin+16,y,left-32,21);setVisible(groups_[group],true);y+=23;any=true;}showRow(i);}if(!any)setVisible(groups_[group],false);}
- missingY_=y;place(missingToggle_,margin+16,y,left-32,32);setVisible(missingToggle_,true);y+=36;
- if(missingExpanded_)for(size_t i:order)if(!appDefinitions_[i].available)showRow(i);
- int applyTop=342+displayDetailsSpace+rightOffset_+headerOffset_+profileOffset-scrollY_;
- RECT applyRect{MulDiv(rx+20,dpi_,96),MulDiv(applyTop,dpi_,96),MulDiv(rx+rw-20,dpi_,96),MulDiv(applyTop+32,dpi_,96)};
- rows[apps_.size()]={applyRect,apply_};
- if(hover_)hover_->setRows(std::move(rows));
- auto placeRight=[&](HWND control,int x,int y,int width,int height){place(control,x,y+rightOffset_,width,height);};
- placeRight(displayHeading_,rx+16,184,rw-32,22);
- placeRight(original_,rx+20,195+displayHeadingSpace,rw-40,20);
- placeRight(originalNumber_,rx+20,217+displayHeadingSpace,rw-40,27);
- placeRight(displayAdapter_,rx+20,246+displayHeadingSpace,rw-40,displayAdapterSpace);
- placeRight(originalHint_,rx+20,246+displayDetailsSpace,rw-40,23);
- placeRight(game_,rx+20,289+displayDetailsSpace,rw-40,20);
- setVisible(gameNumber_,false);
+ auto positionPane=[&](Pane& pane,int x,int y,int width,int height,int contentHeight){
+  pane.page=px(height);
+  pane.limit=std::max(0,px(contentHeight)-pane.page);
+  pane.offset=std::clamp(pane.offset,0,pane.limit);
+  place(pane.window,x,y,width,height);
+ };
+ auto show=[&](Pane& pane,HWND child,bool visible){
+  if(!child||(bool(GetWindowLongPtrW(child,GWL_STYLE)&WS_VISIBLE)==visible))return;
+  SetWindowPos(child,nullptr,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOREDRAW|
+               (visible?SWP_SHOWWINDOW:SWP_HIDEWINDOW));
+  pane.dirty=true;
+ };
+ const int scanWidth=compactHeader?std::min(246,std::max(1,w-2*margin-100)):246;
+ const int scanLeft=w-margin-scanWidth-(headerOffset?0:98);
+ const int titleRight=compactHeader?w-margin:headerOffset?w-margin-96:scanLeft-8;
+ place(title_,margin+44,27,std::max(1,std::min(300,titleRight-(margin+44))),36);
+ place(version_,margin,70,compactHeader?w-2*margin:headerOffset?std::max(40,w-292):340,20);
+ place(language_,compactHeader?margin:w-margin-88,compactHeader?92:33,88,36);
+ place(scan_,scanLeft,compactHeader?92:headerOffset?74:33,scanWidth,36);
+ const int profileNameX=margin+std::max(180,(w-60)*45/100)+gap;
+ place(profileLabel_,margin+12,120+headerOffset,52,22);
+ place(profile_,margin+64,114+headerOffset,nameOffset?w-margin-88:profileNameX-margin-76,250);
+ const int profileHeight=px(26);
+ if(SendMessageW(profile_,CB_GETITEMHEIGHT,static_cast<WPARAM>(-1),0)!=profileHeight)
+  SendMessageW(profile_,CB_SETITEMHEIGHT,static_cast<WPARAM>(-1),profileHeight);
+ const int actionsY=114+headerOffset+nameOffset;
+ place(name_,nameOffset?margin+12:profileNameX,actionsY,nameOffset?w-210:std::max(80,w-profileNameX-margin-154),32);
+ place(create_,w-margin-150,actionsY,42,32);place(save_,w-margin-100,actionsY,42,32);place(del_,w-margin-50,actionsY,42,32);
+ place(profileNotice_,margin+12,158+headerOffset+nameOffset,w-2*margin-24,20);
+ place(appsTitle_,margin+16,mainTop+14,left-32,22);
+ place(appsCount_,margin+16,mainTop+36,left-32,20);
+ const int footerY=h-112-footerOffset;
+ place(statusLabel_,margin+12,footerY+8,45,28);
+ place(status_,margin+58,footerY+8,std::max(80,w/2-70),28);
+ place(summary_,w/2,footerY+8,w/2-margin-12,28);
+ place(shortcut_,margin,footerY+50,42,42);
+ place(settings_,margin+50,footerY+50,42,42);
+ place(diagnostic_,margin+100,footerY+50,42,42);
+ place(restore_,w-margin-262,h-62,185,42);
+ place(run_,w-margin-70,h-70,64,58);
+
+ auto box=[&](std::vector<Decoration>& parts,int x,int y,int width,int height,COLORREF fill,COLORREF border,
+              int radius,int offset=0,int row=-1){
+  parts.push_back({{px(x),px(y)-offset,px(x+width),px(y+height)-offset},fill,border,px(radius),row});
+ };
+ std::vector<Decoration> fixed;
+ constexpr COLORREF edge=RGB(53,58,66);
+ box(fixed,24,18,42,4,RGB(255,157,60),RGB(255,157,60),1);
+ box(fixed,24,101+headerOffset,w-48,62+profileOffset,colorPanel,edge,8);
+ box(fixed,margin,mainTop,left,leftHeight,colorPanel,edge,8);
+ box(fixed,24,footerY,w-48,39,colorPanel,RGB(65,72,82),7);
+ setDecorations(parent_,decorations_,std::move(fixed));
+ const RECT logo{px(26),px(29),px(60),px(63)};
+ if(!EqualRect(&logoBounds_,&logo)){
+  if(!IsRectEmpty(&logoBounds_))InvalidateRect(parent_,&logoBounds_,FALSE);
+  logoBounds_=logo;
+  InvalidateRect(parent_,&logoBounds_,FALSE);
+ }
+
+ std::vector<int> heights(apps_.size(),35);
+ if(HDC dc=GetDC(appPane_.window)){
+  const auto font=SelectObject(dc,appFont_);
+  for(size_t i=0;i<apps_.size();++i){
+   wchar_t text[512]{};
+   GetWindowTextW(labels_[i],text,512);
+   RECT needed{0,0,std::max(1,px(appWidth-65)),0};
+   DrawTextW(dc,text,-1,&needed,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX);
+   heights[i]=std::max(35,MulDiv(needed.bottom,96,dpi_)+16);
+  }
+  SelectObject(dc,font);
+  ReleaseDC(appPane_.window,dc);
+ }
+ std::vector<size_t> order;
+ for(size_t i=0;i<apps_.size();++i)order.push_back(i);
+ std::stable_sort(order.begin(),order.end(),[&](size_t a,size_t b){
+  return _wcsicmp(appDefinitions_[a].name.c_str(),appDefinitions_[b].name.c_str())<0;
+ });
+ std::vector<int> appY(apps_.size(),-1);
+ std::array<int,5> groupY{-1,-1,-1,-1,-1};
+ int listY=2;
+ for(int group=0;group<5;++group)for(size_t i:order){
+  const int type=(i<2||i>=11)?0:i<4?1:(i==5||i==6)?3:i<9?2:4;
+  if(type!=group||!appDefinitions_[i].available)continue;
+  if(groupY[group]<0){groupY[group]=listY;listY+=23;}
+  appY[i]=listY;listY+=heights[i]+4;
+ }
+ const int missingY=listY;
+ listY+=36;
+ if(missingExpanded_)for(size_t i:order)if(!appDefinitions_[i].available){
+  appY[i]=listY;listY+=heights[i]+4;
+ }
+ positionPane(appPane_,margin+6,mainTop+58,leftPaneWidth,std::max(1,leftHeight-64),listY+2);
+ std::vector<Decoration> appParts;
+ std::vector<hover::Row> rows(apps_.size());
+ for(size_t i=0;i<apps_.size();++i){
+  const int y=appY[i],height=heights[i];
+  for(HWND child:{apps_[i],icons_[i],labels_[i]})show(appPane_,child,y>=0);
+  if(y<0)continue;
+  place(apps_[i],10,y+(height-28)/2,22,28,&appPane_);
+  place(icons_[i],36,y+(height-16)/2,16,16,&appPane_);
+  place(labels_[i],60,y+5,appWidth-65,height-10,&appPane_);
+  box(appParts,2,y-1,appWidth-2,height,colorPanel,edge,6,appPane_.offset,static_cast<int>(i));
+  rows[i]={appParts.back().bounds,apps_[i]};
+ }
+ for(size_t i=0;i<groupY.size();++i){
+  show(appPane_,groups_[i],groupY[i]>=0);
+  if(groupY[i]>=0)place(groups_[i],10,groupY[i],appWidth-10,21,&appPane_);
+ }
+ place(missingToggle_,10,missingY,appWidth-12,32,&appPane_);
+ if(appsHover_)appsHover_->setRows(std::move(rows));
+ setDecorations(appPane_.window,appPane_.decorations,std::move(appParts));
+
+ const int rightHeading=displayHeadingSpace;
+ const int detail=displayDetailsSpace;
+ const int resolutionBottom=(resolutionRows_.empty()?462:std::max(462,358+static_cast<int>(resolutionRows_.size())*56+18))+detail;
+ colorRowHeight_=minimumRightContentWidth<330?42:32;
+ int requirementHeight=38;
+ if(colorRequirement_){
+  if(HDC dc=GetDC(displayPane_.window)){
+   const auto old=SelectObject(dc,font_);
+   int needed=22;
+   for(const auto* text:{colorRequirementEn,colorRequirementDe}){
+    RECT fit{0,0,std::max(1,px(minimumRightContentWidth-40)),0};
+    DrawTextW(dc,text,-1,&fit,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX);
+    needed=std::max(needed,MulDiv(fit.bottom,96,dpi_)+4);
+   }
+   requirementHeight=needed;
+   SelectObject(dc,old);
+   ReleaseDC(displayPane_.window,dc);
+  }
+ }
+ const auto editorFields=std::count_if(colorLimits_.begin(),colorLimits_.end(),[](const auto& range){return colorTicks(range)>0;});
+ const int editorHeight=static_cast<int>(editorFields)*colorEditorLine+8;
+ const int colorTop=resolutionBottom-12;
+ const int colorHeight=colorHeading_?requirementHeight+(colorRows_.empty()?58:
+     36+static_cast<int>(colorRows_.size())*colorRowHeight_+(colorOpen_>=0?editorHeight:0)):0;
+ const int logTop=resolutionBottom+(colorHeight?colorHeight+12:0);
+ const int rightContent=std::max(rightPaneHeight,logTop-176+151);
+ positionPane(displayPane_,rx,rightTop,rw,rightPaneHeight,rightContent);
+ const int rightWidth=displayPane_.limit?minimumRightContentWidth:rw;
+ auto right=[&](HWND control,int x,int y,int width,int height){place(control,x,y-176,width,height,&displayPane_);};
+ right(displayHeading_,16,184,rightWidth-32,22);
+ right(original_,20,195+rightHeading,rightWidth-40,20);
+ right(originalNumber_,20,217+rightHeading,rightWidth-40,27);
+ right(displayAdapter_,20,246+rightHeading,rightWidth-40,displayAdapterSpace);
+ right(originalHint_,20,246+detail,rightWidth-40,23);
+ right(game_,20,289+detail,rightWidth-40,20);
+ show(displayPane_,gameNumber_,false);
  setVisible(apply_,false);
- placeRight(gameHint_,rx+20,313+displayDetailsSpace,rw-40,42);
+ right(gameHint_,20,313+detail,rightWidth-40,42);
  for(size_t i=0;i<resolutionRows_.size();++i){
-  const int top=358+displayDetailsSpace+static_cast<int>(i)*56;
-  const int textOffset=74;
-  placeRight(resolutionChecks_[i],rx+24,top,22,28);
-  placeRight(resolutionIcons_[i],rx+52,top+6,16,16);
-  placeRight(resolutionLabels_[i],rx+textOffset,top+4,rw-textOffset-20,44);
-  setVisible(resolutionValues_[i],false);
+  const int top=358+detail+static_cast<int>(i)*56;
+  right(resolutionChecks_[i],24,top,22,28);
+  right(resolutionIcons_[i],52,top+6,16,16);
+  right(resolutionLabels_[i],74,top+4,rightWidth-94,44);
+  show(displayPane_,resolutionValues_[i],false);
  }
  if(colorHeading_){
-  placeRight(colorHeading_,rx+20,colorTop_+7,rw-40,20);
-  placeRight(colorRequirement_,rx+20,colorTop_+30,rw-40,colorRequirementHeight);
-  int top=colorTop_+32+colorRequirementHeight;
-  setVisible(colorEmptyHint_,colorRows_.empty());
-  if(colorRows_.empty())placeRight(colorEmptyHint_,rx+20,top,rw-40,22);
+  right(colorHeading_,20,colorTop+7,rightWidth-40,20);
+  right(colorRequirement_,20,colorTop+30,rightWidth-40,requirementHeight);
+  int top=colorTop+32+requirementHeight;
+  show(displayPane_,colorEmptyHint_,colorRows_.empty());
+  if(colorRows_.empty())right(colorEmptyHint_,20,top,rightWidth-40,22);
   for(size_t i=0;i<colorRows_.size();++i){
-   placeRight(colorChecks_[i],rx+24,top+(colorRowHeight_-27)/2,22,27);
-   placeRight(colorExpand_[i],rx+49,top+1,rw-69,colorRowHeight_-3);
+   right(colorChecks_[i],24,top+(colorRowHeight_-27)/2,22,27);
+   right(colorExpand_[i],49,top+1,rightWidth-69,colorRowHeight_-3);
    top+=colorRowHeight_;
    if(static_cast<int>(i)!=colorOpen_)continue;
-   const int labelWidth=std::min(124,std::max(75,(rw-37)/3));
-   for(const auto& input:colorInputs_){
-    placeRight(input.label,rx+30,top+5,labelWidth,21);
-    placeRight(input.slider,rx+32+labelWidth,top,rw-labelWidth-110,colorEditorLine);
-    placeRight(input.entry,rx+rw-70,top+2,49,22);
+   const int labelWidth=std::min(124,std::max(75,(rightWidth-37)/3));
+   for(size_t field=0;field<colorInputs_.size();++field){
+    if(!colorTicks(colorLimits_[field]))continue;
+    const auto& input=colorInputs_[field];
+    right(input.label,30,top+5,labelWidth,21);
+    right(input.slider,32+labelWidth,top,rightWidth-labelWidth-110,colorEditorLine);
+    right(input.entry,rightWidth-70,top+2,49,22);
     top+=colorEditorLine;
    }
-   top+=colorEditorHeight-colorEditorLine*static_cast<int>(colorInputs_.size());
+   top+=8;
   }
-  for(const auto& input:colorInputs_)for(HWND control:{input.label,input.slider,input.entry})setVisible(control,colorOpen_>=0);
+  for(size_t field=0;field<colorInputs_.size();++field){
+   const auto& input=colorInputs_[field];
+   for(HWND control:{input.label,input.slider,input.entry})
+    show(displayPane_,control,colorOpen_>=0&&colorTicks(colorLimits_[field])>0);
+  }
  }
- const int logHeight=std::max(100,h-rightOffset_-resolutionLogY_-166);
- placeRight(logTitle_,rx+16,resolutionLogY_+12,rw-32,23);
- placeRight(log_,rx+16,resolutionLogY_+40,rw-47,logHeight);
- placeRight(logScroll_,rx+rw-29,resolutionLogY_+40,13,logHeight);
- place(statusLabel_,margin+12,h-104,45,28);place(status_,margin+58,h-104,std::max(80,w/2-70),28);place(summary_,w/2,h-104,w/2-margin-12,28);place(shortcut_,margin,h-62,42,42);place(settings_,margin+50,h-62,42,42);place(diagnostic_,margin+100,h-62,42,42);place(restore_,w-margin-262,h-62+footerOffset,185,42);place(run_,w-margin-70,h-70+footerOffset,64,58);
- if(tooltip_){TOOLINFOW logo{};logo.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));logo.hwnd=parent_;logo.uId=1;logo.rect={MulDiv(26,dpi_,96),MulDiv(29-scrollY_,dpi_,96),MulDiv(60,dpi_,96),MulDiv(63-scrollY_,dpi_,96)};SendMessageW(tooltip_,TTM_NEWTOOLRECTW,0,reinterpret_cast<LPARAM>(&logo));}
- updateDecorations();
-}
-void View::updateDecorations(){
- auto px=[this](int n){return MulDiv(n,dpi_,96);};
- const int w=logicalWidth_,profileOffset=(w<410?44:0)+profileNoticeSpace,h=contentHeight_-headerOffset_-(w<460?50:0)-profileOffset;
- const int left=rightOffset_?w-48:std::max(180,(w-60)*45/100),rx=rightOffset_?24:36+left,rw=std::max(100,w-rx-24);
- std::vector<Decoration> next;
- next.reserve(9+apps_.size());
- auto box=[&](int x,int y,int width,int height,COLORREF fill,COLORREF border,int radius,int row=-1){
-  if(y>=176)y+=profileOffset;
-  if(y>=101)y+=headerOffset_;
-  next.push_back({{px(x),px(y-scrollY_),px(x+width),px(y+height-scrollY_)},fill,border,px(radius),row});
- };
- box(24,18,42,4,RGB(255,157,60),RGB(255,157,60),1);
- box(24,101,w-48,62+profileOffset,RGB(30,33,38),RGB(53,58,66),8);
- box(24,176,left,rightOffset_?leftPanelHeight_:h-297,RGB(30,33,38),RGB(53,58,66),8);
- box(rx,176+rightOffset_,rw,resolutionLogY_-188,RGB(30,33,38),RGB(53,58,66),8);
- box(rx,resolutionLogY_+rightOffset_,rw,h-rightOffset_-resolutionLogY_-121,RGB(30,33,38),RGB(53,58,66),8);
- for(size_t i=0;i<rowPositions_.size();++i){
-  if(rowPositions_[i]<0)next.push_back({});
-  else box(32,rowPositions_[i]-1,left-16,rowHeights_[i],RGB(30,33,38),RGB(53,58,66),6,static_cast<int>(i));
- }
- box(rx+12,189+displayHeadingSpace+rightOffset_,rw-24,82+displayAdapterSpace,RGB(30,33,38),RGB(65,72,82),7);
- box(rx+12,283+displayDetailsSpace+rightOffset_,rw-24,resolutionRows_.empty()?155:colorTop_-295-displayDetailsSpace,RGB(35,34,32),RGB(163,88,25),7);
- if(colorHeight_)box(rx+12,colorTop_+rightOffset_,rw-24,colorHeight_,colorPanel,RGB(65,72,82),7);
- box(24,h-112,w-48,39,RGB(30,33,38),RGB(65,72,82),7);
+ const int logHeight=std::max(100,rightContent-(logTop-176)-50);
+ right(logTitle_,16,logTop+12,rightWidth-32,23);
+ right(log_,16,logTop+40,rightWidth-47,logHeight);
+ right(logScroll_,rightWidth-29,logTop+40,13,logHeight);
+ const auto frame=RGB(65,72,82);
+ const int shift=displayPane_.offset;
+ std::vector<Decoration> rightParts;
+ box(rightParts,0,0,rw,logTop-188,colorPanel,edge,8,shift);
+ box(rightParts,0,logTop-176,rw,rightContent-(logTop-176),colorPanel,edge,8,shift);
+ box(rightParts,12,13+rightHeading,rightWidth-24,82+displayAdapterSpace,colorPanel,frame,7,shift);
+ box(rightParts,12,107+detail,rightWidth-24,resolutionRows_.empty()?155:colorTop-295-detail,
+     RGB(35,34,32),RGB(163,88,25),7,shift);
+ if(colorHeight)box(rightParts,12,colorTop-176,rightWidth-24,colorHeight,colorPanel,frame,7,shift);
+ setDecorations(displayPane_.window,displayPane_.decorations,std::move(rightParts));
 
- for(size_t i=0;i<std::max(next.size(),decorations_.size());++i){
-  const auto* old=i<decorations_.size()?&decorations_[i]:nullptr;
+ for(Pane* pane:{&appPane_,&displayPane_}){
+  if(pane->dirty)RedrawWindow(pane->window,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN|RDW_NOERASE);
+  pane->dirty=false;
+ }
+}
+void View::setDecorations(HWND window,std::vector<Decoration>& previous,std::vector<Decoration> next){
+ for(size_t i=0;i<std::max(next.size(),previous.size());++i){
+  const auto* old=i<previous.size()?&previous[i]:nullptr;
   const auto* now=i<next.size()?&next[i]:nullptr;
   if(old&&now&&EqualRect(&old->bounds,&now->bounds)&&old->fill==now->fill
       &&old->border==now->border&&old->radius==now->radius&&old->row==now->row)continue;
-  if(old&&!IsRectEmpty(&old->bounds))InvalidateRect(parent_,&old->bounds,FALSE);
-  if(now&&!IsRectEmpty(&now->bounds))InvalidateRect(parent_,&now->bounds,FALSE);
+  if(old&&!IsRectEmpty(&old->bounds))InvalidateRect(window,&old->bounds,FALSE);
+  if(now&&!IsRectEmpty(&now->bounds))InvalidateRect(window,&now->bounds,FALSE);
  }
- decorations_=std::move(next);
- RECT logo{px(26),px(29-scrollY_),px(60),px(63-scrollY_)};
- if(!EqualRect(&logoBounds_,&logo)){
-  if(!IsRectEmpty(&logoBounds_))InvalidateRect(parent_,&logoBounds_,FALSE);
-  InvalidateRect(parent_,&logo,FALSE);
-  logoBounds_=logo;
- }
+ previous=std::move(next);
 }
-void View::paint(HDC dc) const {
- for(const auto& part:decorations_){
+void View::paintDecorations(HDC dc,const std::vector<Decoration>& parts,bool appRows) const {
+ for(const auto& part:parts){
   const auto& bounds=part.bounds;
   if(IsRectEmpty(&bounds)||!RectVisible(dc,&bounds))continue;
   COLORREF border=part.border;
-  if(part.row>=0&&static_cast<size_t>(part.row)<apps_.size()){
+  if(appRows&&part.row>=0&&static_cast<size_t>(part.row)<apps_.size()){
    const bool selected=SendMessageW(apps_[part.row],BM_GETCHECK,0,0)==BST_CHECKED;
-   if(hover_&&hover_->rowHovered(part.row))border=RGB(255,159,69);
+   if(appsHover_&&appsHover_->rowHovered(part.row))border=RGB(255,159,69);
    else if(selected)border=RGB(187,103,34);
   }
   HBRUSH brush=CreateSolidBrush(part.fill);
@@ -320,6 +430,9 @@ void View::paint(HDC dc) const {
   DeleteObject(brush);
   DeleteObject(pen);
  }
+}
+void View::paint(HDC dc) const {
+ paintDecorations(dc,decorations_,false);
  if(!IsRectEmpty(&logoBounds_)&&RectVisible(dc,&logoBounds_)&&!uiicons::drawLaunch(dc,logoBounds_,dpi_,true)){
   const int size=MulDiv(32,dpi_,96);
   HICON icon=static_cast<HICON>(LoadImageW(instance_,MAKEINTRESOURCEW(101),IMAGE_ICON,size,size,LR_DEFAULTCOLOR));
@@ -343,9 +456,9 @@ void View::setApps(const std::vector<App>& apps){
   return;
  }
  appDefinitions_=apps;
- if(hover_){
-  for(size_t i=0;i<apps_.size();++i)hover_->refreshRow(static_cast<int>(i));
-  hover_->setRows({});
+ if(appsHover_){
+  for(size_t i=0;i<apps_.size();++i)appsHover_->refreshRow(static_cast<int>(i));
+  appsHover_->setRows({});
  }
  availableCount_=static_cast<size_t>(std::count_if(apps.begin(),apps.end(),[](const App& a){return a.available;}));
  for(HWND control:apps_)DestroyWindow(control);
@@ -354,7 +467,7 @@ void View::setApps(const std::vector<App>& apps){
    TOOLINFOW tool{};
    tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));
    tool.uFlags=TTF_IDISHWND;
-   tool.hwnd=parent_;
+   tool.hwnd=appPane_.window;
    tool.uId=reinterpret_cast<UINT_PTR>(icon);
    SendMessageW(tooltip_,TTM_DELTOOLW,0,reinterpret_cast<LPARAM>(&tool));
   }
@@ -368,39 +481,38 @@ void View::setApps(const std::vector<App>& apps){
  iconTooltips_.reserve(apps.size());
  for(const auto& app:apps){
   const int row=static_cast<int>(apps_.size());
-  HWND check=make(L"BUTTON",L"",BS_AUTOCHECKBOX|WS_TABSTOP,AppFirst+row);
+  HWND check=make(L"BUTTON",L"",BS_AUTOCHECKBOX|WS_TABSTOP,AppFirst+row,appPane_.window);
   checkboxstyle::attach(check);
   EnableWindow(check,app.available&&app.startable&&app.selectable);
   SendMessageW(check,BM_SETCHECK,app.selected&&app.startable?BST_CHECKED:BST_UNCHECKED,0);
   apps_.push_back(check);
-  HWND label=make(L"STATIC",app.name.c_str(),SS_LEFT|SS_NOTIFY,0);
+  HWND label=make(L"STATIC",app.name.c_str(),SS_LEFT|SS_NOTIFY,0,appPane_.window);
   labels_.push_back(label);
   SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(appFont_),TRUE);
   enableClick(label,check);
 
   HWND icon=nullptr;
   if(app.icon!=uiicons::CategoryIcon::None){
-   icon=make(L"STATIC",L"",SS_OWNERDRAW|SS_NOTIFY,AppIconFirst+row);
+   icon=make(L"STATIC",L"",SS_OWNERDRAW|SS_NOTIFY,AppIconFirst+row,appPane_.window);
    enableClick(icon,check);
    if(tooltip_){
     iconTooltips_.push_back(app.name);
     TOOLINFOW tool{};
     tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));
     tool.uFlags=TTF_IDISHWND|TTF_SUBCLASS;
-    tool.hwnd=parent_;
+    tool.hwnd=appPane_.window;
     tool.uId=reinterpret_cast<UINT_PTR>(icon);
     tool.lpszText=iconTooltips_.back().data();
     SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tool));
    }
   }
   icons_.push_back(icon);
-  if(hover_){
-   hover_->attachRowPart(check,row,check);
-   hover_->attachRowPart(label,row,check);
-   if(icon)hover_->attachRowPart(icon,row,check);
+  if(appsHover_){
+   appsHover_->attachRowPart(check,row,check);
+   appsHover_->attachRowPart(label,row,check);
+   if(icon)appsHover_->attachRowPart(icon,row,check);
   }
  }
- if(hover_)hover_->attachRowPart(apply_,static_cast<int>(apps_.size()),apply_);
  for(size_t i=0;i<apps_.size();++i)updateAppLabel(i);
  if(!languageInitialized_)setLanguage(english_);
  else {
@@ -445,11 +557,11 @@ void View::setGameResolutions(const std::vector<ResolutionRow>& rows){
   resolutionIcons_.clear();
   for(size_t i=0;i<rows.size();++i){
    const int row=static_cast<int>(i);
-   HWND check=make(L"BUTTON",L"",BS_AUTOCHECKBOX|WS_TABSTOP,ResolutionFirst+row);
+   HWND check=make(L"BUTTON",L"",BS_AUTOCHECKBOX|WS_TABSTOP,ResolutionFirst+row,displayPane_.window);
    checkboxstyle::attach(check);
-   HWND label=make(L"STATIC",L"",SS_LEFT|SS_NOTIFY,0);
-   HWND value=make(L"STATIC",L"",SS_LEFT|SS_NOTIFY,0);
-   HWND icon=make(L"STATIC",L"",SS_OWNERDRAW|SS_NOTIFY,ResolutionIconFirst+row);
+   HWND label=make(L"STATIC",L"",SS_LEFT|SS_NOTIFY,0,displayPane_.window);
+   HWND value=make(L"STATIC",L"",SS_LEFT|SS_NOTIFY,0,displayPane_.window);
+   HWND icon=make(L"STATIC",L"",SS_OWNERDRAW|SS_NOTIFY,ResolutionIconFirst+row,displayPane_.window);
    for(HWND control:{label,value,icon})enableClick(control,check);
    resolutionChecks_.push_back(check);
    resolutionLabels_.push_back(label);
@@ -468,13 +580,13 @@ bool View::canSelectGameResolution(const std::wstring& game)const{
 }
 void View::updateColorLabels(){
  setText(colorHeading_,english_?L"Game Custom Colors":L"Benutzerdefinierte Spielfarben");
- setText(colorRequirement_,english_?L"AMD Software: Adrenalin Edition must be installed."
-                                   :L"AMD Software: Adrenalin Edition muss installiert sein.");
+ setText(colorRequirement_,english_?colorRequirementEn:colorRequirementDe);
  setText(colorEmptyHint_,english_?L"No installed games found.":L"Keine installierten Spiele gefunden.");
  const auto names=english_?colorNamesEn:colorNamesDe;
  for(size_t i=0;i<colorInputs_.size();++i){
-  setText(colorInputs_[i].label,names[i]);
-  setText(colorInputs_[i].slider,names[i]);
+  const auto* label=nvidiaColors_&&i==4?L"Digital Vibrance":names[i];
+  setText(colorInputs_[i].label,label);
+  setText(colorInputs_[i].slider,label);
  }
  for(size_t i=0;i<colorRows_.size();++i){
   const auto& row=colorRows_[i];
@@ -493,9 +605,10 @@ void View::updateColorAvailability(){
   const auto checked=colorRows_[i].checked&&colorRows_[i].selectable?BST_CHECKED:BST_UNCHECKED;
   if(SendMessageW(colorChecks_[i],BM_GETCHECK,0,0)!=checked)SendMessageW(colorChecks_[i],BM_SETCHECK,checked,0);
  }
- for(const auto& input:colorInputs_){
+ for(size_t i=0;i<colorInputs_.size();++i){
+  const auto& input=colorInputs_[i];
   if(!input.slider)continue;
-  const bool enabled=colorEditingEnabled_&&colorOpen_>=0;
+  const bool enabled=colorEditingEnabled_&&colorOpen_>=0&&colorTicks(colorLimits_[i])>0;
   setEnabled(input.slider,enabled);
   setEnabled(input.entry,enabled);
  }
@@ -505,24 +618,24 @@ void View::setColorEditingEnabled(bool enabled){
  colorEditingEnabled_=enabled;
  updateColorAvailability();
 }
-void View::setGameColors(const std::vector<ColorRow>& rows,const amdgamecolors::Limits& limits){
+void View::setGameColors(const std::vector<ColorRow>& rows,const amdgamecolors::Limits& limits,bool nvidia){
  const bool first=!colorHeading_;
  const std::wstring opened=colorOpen_>=0?colorRows_[colorOpen_].id:L"";
  const bool same=rows.size()==colorRows_.size() && std::equal(rows.begin(),rows.end(),colorRows_.begin(),
                     [](const ColorRow& a,const ColorRow& b){return a.id==b.id;});
  colorSyncing_=true;
  if(first){
-  colorHeading_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0);
+  colorHeading_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
   SendMessageW(colorHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);
-  colorRequirement_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0);
-  colorEmptyHint_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0);
+  colorRequirement_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
+  colorEmptyHint_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
   for(size_t i=0;i<colorInputs_.size();++i){
    const int offset=static_cast<int>(i);
    auto& field=colorInputs_[i];
-   field.label=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX|SS_ENDELLIPSIS,0);
-   field.slider=make(TRACKBAR_CLASSW,L"",TBS_HORZ|TBS_NOTICKS|WS_TABSTOP,ColorSliderFirst+offset);
+   field.label=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX|SS_ENDELLIPSIS,0,displayPane_.window);
+   field.slider=make(TRACKBAR_CLASSW,L"",TBS_HORZ|TBS_NOTICKS|WS_TABSTOP,ColorSliderFirst+offset,displayPane_.window);
    SetWindowSubclass(field.slider,colorTrackProc,1,0);
-   field.entry=make(L"EDIT",L"",ES_AUTOHSCROLL|WS_TABSTOP|WS_BORDER,ColorEditFirst+offset);
+   field.entry=make(L"EDIT",L"",ES_AUTOHSCROLL|WS_TABSTOP|WS_BORDER,ColorEditFirst+offset,displayPane_.window);
    SendMessageW(field.entry,EM_SETLIMITTEXT,11,0);
    for(HWND control:{field.label,field.slider,field.entry})setVisible(control,false);
   }
@@ -534,17 +647,21 @@ void View::setGameColors(const std::vector<ColorRow>& rows,const amdgamecolors::
   colorExpand_.clear();
   for(size_t i=0;i<rows.size();++i){
    const int offset=static_cast<int>(i);
-   HWND check=make(L"BUTTON",L"",BS_AUTOCHECKBOX|WS_TABSTOP,ColorCheckFirst+offset);
+   HWND check=make(L"BUTTON",L"",BS_AUTOCHECKBOX|WS_TABSTOP,ColorCheckFirst+offset,displayPane_.window);
    checkboxstyle::attach(check);
    colorChecks_.push_back(check);
-   HWND expand=make(L"BUTTON",L"",BS_PUSHBUTTON|WS_TABSTOP,ColorExpandFirst+offset);
+   HWND expand=make(L"BUTTON",L"",BS_PUSHBUTTON|WS_TABSTOP,ColorExpandFirst+offset,displayPane_.window);
    if(hover_)hover_->attachAction(expand);
    colorExpand_.push_back(expand);
   }
  }
  colorRows_=rows;
+ const bool fieldsChanged=!std::equal(limits.begin(),limits.end(),colorLimits_.begin(),[](const auto& a,const auto& b){
+  return (colorTicks(a)>0)==(colorTicks(b)>0);
+ });
  colorLimits_=limits;
- const bool valid=std::all_of(limits.begin(),limits.end(),[](const auto& range){return colorTicks(range)>0;});
+ nvidiaColors_=nvidia;
+ const bool valid=std::any_of(limits.begin(),limits.end(),[](const auto& range){return colorTicks(range)>0;});
  if(!valid)for(auto& row:colorRows_)row.selectable=false;
  const int oldOpen=colorOpen_;
  colorOpen_=-1;
@@ -556,7 +673,7 @@ void View::setGameColors(const std::vector<ColorRow>& rows,const amdgamecolors::
  updateColorAvailability();
  colorSyncing_=false;
  syncColorEditor();
- if(first||!same||oldOpen!=colorOpen_){
+ if(first||!same||fieldsChanged||oldOpen!=colorOpen_){
   RECT client{};GetClientRect(parent_,&client);layout(client.right,client.bottom);
  }
 }
@@ -579,6 +696,7 @@ void View::syncColorEditor(){
  for(size_t i=0;i<colorInputs_.size();++i){
   const auto& field=colorInputs_[i];
   const auto& range=colorLimits_[i];
+  if(!colorTicks(range))continue;
   SendMessageW(field.slider,TBM_SETRANGEMAX,TRUE,colorTicks(range));
   SendMessageW(field.slider,TBM_SETLINESIZE,0,1);
   SendMessageW(field.slider,TBM_SETPAGESIZE,0,std::max(1,colorTicks(range)/12));
@@ -586,6 +704,7 @@ void View::syncColorEditor(){
  }
 }
 void View::validateColorInput(size_t index,bool commit){
+ if(!colorTicks(colorLimits_[index]))return;
  wchar_t text[16]{};
  GetWindowTextW(colorInputs_[index].entry,text,16);
  wchar_t* end=nullptr;
@@ -651,7 +770,7 @@ bool View::handleColorScroll(HWND control){
  if(id<ColorSliderFirst || id>=ColorSliderFirst+static_cast<int>(colorInputs_.size()))return false;
  const auto index=static_cast<size_t>(id-ColorSliderFirst);
  if(control!=colorInputs_[index].slider)return false;
- if(colorOpen_>=0&&colorEditingEnabled_){
+ if(colorOpen_>=0&&colorEditingEnabled_&&colorTicks(colorLimits_[index])){
   const int position=static_cast<int>(SendMessageW(control,TBM_GETPOS,0,0));
   setColorInput(index,colorValue(colorLimits_[index],position),true);
   InvalidateRect(control,nullptr,FALSE);
@@ -706,7 +825,7 @@ void View::setLanguage(bool en){
    TOOLINFOW tool{};
    tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));
    tool.uFlags=TTF_IDISHWND;
-   tool.hwnd=parent_;
+   tool.hwnd=GetParent(control);
    tool.uId=reinterpret_cast<UINT_PTR>(control);
    tool.lpszText=const_cast<wchar_t*>(text);
    SendMessageW(tooltip_,TTM_UPDATETIPTEXTW,0,reinterpret_cast<LPARAM>(&tool));
@@ -821,7 +940,7 @@ bool View::drawButton(const DRAWITEMSTRUCT& item)const{
  if(item.CtlID==MissingToggle){
   RECT r=item.rcItem;
   const bool enabled=!(item.itemState&ODS_DISABLED)&&IsWindowEnabled(item.hwndItem);
-  const bool hot=enabled&&hover_&&hover_->actionHovered(item.hwndItem);
+  const bool hot=enabled&&appsHover_&&appsHover_->actionHovered(item.hwndItem);
   const COLORREF ink=!enabled?RGB(105,110,117):hot?RGB(255,159,69):RGB(235,237,240);
   HBRUSH bg=CreateSolidBrush((item.itemState&ODS_SELECTED)?RGB(60,66,75):RGB(39,44,52));
   HPEN edge=CreatePen(PS_SOLID,1,hot?ink:RGB(65,72,82));
@@ -917,9 +1036,118 @@ bool View::drawButton(const DRAWITEMSTRUCT& item)const{
  if(controlfocus::visible(item))controlfocus::draw(item.hDC,r,dpi_);
  return true;
 }
-void View::setAppState(size_t i,bool checked,bool enabled){if(i>=apps_.size())return;if(i<appDefinitions_.size()&&!appDefinitions_[i].startable){checked=false;enabled=false;}bool oldChecked=SendMessageW(apps_[i],BM_GETCHECK,0,0)==BST_CHECKED;bool oldEnabled=IsWindowEnabled(apps_[i])!=FALSE;if(oldChecked!=checked)SendMessageW(apps_[i],BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if(oldEnabled!=enabled){EnableWindow(apps_[i],enabled);if(icons_[i])InvalidateRect(icons_[i],nullptr,FALSE);}if((oldChecked!=checked||oldEnabled!=enabled)&&hover_)hover_->refreshRow(static_cast<int>(i));}
-bool View::scroll(WPARAM command){RECT r{};GetClientRect(parent_,&r);int page=MulDiv(r.bottom,96,dpi_);int maxPos=std::max(0,contentHeight_-page);const int previous=scrollY_;switch(LOWORD(command)){case SB_LINEUP:scrollY_-=30;break;case SB_LINEDOWN:scrollY_+=30;break;case SB_PAGEUP:scrollY_-=page;break;case SB_PAGEDOWN:scrollY_+=page;break;case SB_THUMBTRACK:case SB_THUMBPOSITION:{SCROLLINFO si{sizeof(si),SIF_TRACKPOS,0,0,0,0,0};GetScrollInfo(parent_,SB_VERT,&si);scrollY_=si.nTrackPos;break;}case SB_TOP:scrollY_=0;break;case SB_BOTTOM:scrollY_=maxPos;break;default:return false;}scrollY_=std::clamp(scrollY_,0,maxPos);if(scrollY_!=previous)layout(r.right,r.bottom);return true;}
-void View::refreshAppRow(size_t i){if(hover_&&i<apps_.size())hover_->refreshRow(static_cast<int>(i));}
+void View::setAppState(size_t i,bool checked,bool enabled){if(i>=apps_.size())return;if(i<appDefinitions_.size()&&!appDefinitions_[i].startable){checked=false;enabled=false;}bool oldChecked=SendMessageW(apps_[i],BM_GETCHECK,0,0)==BST_CHECKED;bool oldEnabled=IsWindowEnabled(apps_[i])!=FALSE;if(oldChecked!=checked)SendMessageW(apps_[i],BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if(oldEnabled!=enabled){EnableWindow(apps_[i],enabled);if(icons_[i])InvalidateRect(icons_[i],nullptr,FALSE);}if((oldChecked!=checked||oldEnabled!=enabled)&&appsHover_)appsHover_->refreshRow(static_cast<int>(i));}
+void View::setAppEditingEnabled(bool enabled){
+ for(size_t i=0;i<apps_.size();++i)
+  EnableWindow(apps_[i],enabled&&appDefinitions_[i].available&&appDefinitions_[i].selectable&&appDefinitions_[i].startable);
+}
+void View::scrollPane(Pane& pane,int offset){
+ offset=std::clamp(offset,0,pane.limit);
+ if(offset==pane.offset)return;
+ pane.offset=offset;
+ pane.dirty=true;
+ RECT client{};
+ GetClientRect(parent_,&client);
+ layout(client.right,client.bottom);
+}
+RECT View::scrollThumb(const Pane& pane) const {
+ RECT client{};
+ GetClientRect(pane.window,&client);
+ if(!pane.limit)return {};
+ const int inset=MulDiv(4,dpi_,96);
+ const int track=std::max(0,pane.page-2*inset);
+ const int minimum=std::min(track,MulDiv(24,dpi_,96));
+ const int height=std::clamp(MulDiv(track,pane.page,pane.page+pane.limit),minimum,track);
+ const int top=inset+MulDiv(track-height,pane.offset,pane.limit);
+ return {client.right-MulDiv(10,dpi_,96),top,client.right-inset,top+height};
+}
+void View::mouseWheel(WPARAM command, LPARAM screenPoint){
+ if(GET_KEYSTATE_WPARAM(command)&(MK_CONTROL|MK_SHIFT))return;
+ POINT cursor{GET_X_LPARAM(screenPoint),GET_Y_LPARAM(screenPoint)};
+ for(Pane* pane:{&appPane_,&displayPane_}){
+  RECT bounds{};
+  if(!GetWindowRect(pane->window,&bounds)||!PtInRect(&bounds,cursor)||!pane->limit)continue;
+  pane->wheel+=GET_WHEEL_DELTA_WPARAM(command);
+  const int steps=pane->wheel/WHEEL_DELTA;
+  pane->wheel%=WHEEL_DELTA;
+  UINT lines=3;
+  SystemParametersInfoW(SPI_GETWHEELSCROLLLINES,0,&lines,0);
+  const int distance=lines==WHEEL_PAGESCROLL?pane->page:MulDiv(23*static_cast<int>(lines),dpi_,96);
+  scrollPane(*pane,pane->offset-steps*distance);
+  break;
+ }
+}
+void View::revealFocusedControl(){
+ const auto focus=GetFocus();
+ for(Pane* pane:{&appPane_,&displayPane_}){
+  if(!pane->limit||!IsChild(pane->window,focus))continue;
+  RECT bounds{};
+  GetWindowRect(focus,&bounds);
+  MapWindowPoints(nullptr,pane->window,reinterpret_cast<POINT*>(&bounds),2);
+  if(bounds.top<0)scrollPane(*pane,pane->offset+bounds.top);
+  else if(bounds.bottom>pane->page)scrollPane(*pane,pane->offset+bounds.bottom-pane->page);
+  break;
+ }
+}
+LRESULT View::paneInput(void* context,HWND window,UINT message,WPARAM wp,LPARAM lp){
+ auto& view=*static_cast<View*>(context);
+ const bool apps=window==view.appPane_.window;
+ auto& pane=apps?view.appPane_:view.displayPane_;
+ if(message==WM_PAINT||message==WM_PRINTCLIENT){
+  const auto dc=reinterpret_cast<HDC>(wp);
+  RECT bounds{};
+  GetClientRect(window,&bounds);
+  static HBRUSH appBackground=CreateSolidBrush(colorPanel);
+  static HBRUSH displayBackground=CreateSolidBrush(RGB(17,19,22));
+  FillRect(dc,&bounds,apps?appBackground:displayBackground);
+  view.paintDecorations(dc,pane.decorations,apps);
+  const auto thumb=view.scrollThumb(pane);
+  if(!IsRectEmpty(&thumb)){
+   static HBRUSH normal=CreateSolidBrush(RGB(83,89,98)),dragging=CreateSolidBrush(RGB(255,159,69));
+   FillRect(dc,&thumb,pane.drag<0?normal:dragging);
+  }
+  return 0;
+ }
+ if(message==WM_MOUSEWHEEL){view.mouseWheel(wp,lp);return 0;}
+ if(message==WM_VSCROLL){
+  const int increment=MulDiv(30,view.dpi_,96);
+  int offset=pane.offset;
+  switch(LOWORD(wp)){
+   case SB_LINEUP:offset-=increment;break;
+   case SB_LINEDOWN:offset+=increment;break;
+   case SB_PAGEUP:offset-=pane.page;break;
+   case SB_PAGEDOWN:offset+=pane.page;break;
+   case SB_TOP:offset=0;break;
+   case SB_BOTTOM:offset=pane.limit;break;
+  }
+  view.scrollPane(pane,offset);
+  return 0;
+ }
+ const auto thumb=view.scrollThumb(pane);
+ if(message==WM_LBUTTONDOWN&&pane.limit&&GET_X_LPARAM(lp)>=thumb.left-MulDiv(3,view.dpi_,96)){
+  const int y=GET_Y_LPARAM(lp);
+  if(y>=thumb.top&&y<thumb.bottom){
+   pane.drag=y-thumb.top;
+   SetCapture(window);
+   InvalidateRect(window,&thumb,FALSE);
+  }else view.scrollPane(pane,pane.offset+(y<thumb.top?-pane.page:pane.page));
+  return 0;
+ }
+ if(message==WM_MOUSEMOVE&&pane.drag>=0){
+  const int inset=MulDiv(4,view.dpi_,96);
+  const int travel=std::max(1,pane.page-2*inset-static_cast<int>(thumb.bottom-thumb.top));
+  view.scrollPane(pane,MulDiv(GET_Y_LPARAM(lp)-pane.drag-inset,pane.limit,travel));
+  return 0;
+ }
+ if(message==WM_LBUTTONUP&&GetCapture()==window)ReleaseCapture();
+ if(message==WM_CAPTURECHANGED&&pane.drag>=0){
+  pane.drag=-1;
+  InvalidateRect(window,&thumb,FALSE);
+ }
+ if(apps&&view.appsHover_)view.appsHover_->handleParentMouse(message,lp);
+ return 0;
+}
+void View::refreshAppRow(size_t i){if(appsHover_&&i<apps_.size())appsHover_->refreshRow(static_cast<int>(i));}
 void View::toggleMissing(){missingExpanded_=!missingExpanded_;InvalidateRect(missingToggle_,nullptr,FALSE);RECT r{};GetClientRect(parent_,&r);layout(r.right,r.bottom);}
 void View::mouseMessage(UINT message,LPARAM coordinates){if(hover_)hover_->handleParentMouse(message,coordinates);}
 void View::setApplyResolution(bool checked){

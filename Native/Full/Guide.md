@@ -11,7 +11,7 @@ The launcher starts selected applications and optionally one supported game per 
 **First launch on Windows.** Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
 1. Start `GameCompReady.exe`. Installed applications are detected on first launch. Select **Detect installed apps** to repeat the search later.
-2. Select a profile and check the applications to start. Selecting a game also selects its platform, such as Steam for CS2. The profile icons create, save and delete profiles. Use the save icon to keep your selection without pressing RUN. **Not Installed** lists applications that the scan did not find.
+2. Select a profile and check the applications to start. Selecting a game also selects its platform, such as Steam for CS2. The profile icons create, save and delete profiles. Use the save icon to keep your selection without pressing RUN. **Not Installed** lists applications that the scan did not find. When the list is longer than the Apps panel, scroll inside that panel.
 3. Use the **DE/EN** button to switch languages. Hover over an icon to see what it means. In **Settings**, choose the launcher monitor, starting position, Windows startup and whether to minimize to the taskbar or system tray. If the chosen monitor is unavailable, the main display is used as a fallback.
 4. **RUN** starts the selected FACEIT apps first, followed by desktop tools, voice apps and required game platforms. It recognizes applications already running. It then verifies the selected Anti-Cheat, applies the requested display mode if needed, and launches the game. When a game and FACEIT Anti-Cheat are selected, the launcher waits up to 30 seconds for the Anti-Cheat process, then checks for the accessible “LOGOUT” and “Connected” indicators. “LOGIN WITH FACEIT” keeps the launch paused. Open the Anti-Cheat window and sign in if necessary. Launch resumes when GameCompReady confirms the connection. Close the launcher window to cancel the wait. The launcher waits up to 180 seconds for the CS2 game window. The launch log shows status and errors.
 
@@ -35,11 +35,24 @@ Use **Settings → Profiles → Export all profiles** to create a JSON copy of y
 
 ## Game Custom Colors
 
-Under **Display Options → Game Custom Colors**, expand an installed game. Set color temperature, brightness, hue, contrast and saturation with the sliders or the number fields. Check the game to use those values for its next launch. Click **Save profile** to keep changes before switching profiles or closing the launcher. Pressing **RUN** also saves the current profile before launching.
+Under **Display Options → Game Custom Colors**, expand an installed game. Adjust the available colors using the sliders or number fields. Check the game to use those values for its next launch. Click **Save profile** to keep changes before switching profiles or closing the launcher. Pressing **RUN** also saves the current profile before launching.
 
-AMD Software: Adrenalin Edition must be installed to use Game Custom Colors. GameCompReady uses the AMD driver to apply game colors on the main display. Adrenalin can stay closed, and its **Custom Color** switch keeps its current setting. **(not supported)** means the installed AMD software, driver or display could not be verified.
+Game Custom Colors requires **AMD Software: Adrenalin Edition** or an **NVIDIA graphics driver** on the GPU driving the Windows main display. AMD supports color temperature, brightness, hue, contrast and saturation. Adrenalin can stay closed and its **Custom Color** switch keeps its current setting.
+
+NVIDIA support is experimental. It offers **Digital Vibrance** and **Hue** when the driver exposes the corresponding functions. The control panel can stay closed. NVIDIA exposes these controls through undocumented NVAPI functions, so availability can vary by driver and monitor. NVIDIA controls require a uniquely identified main display with Windows Advanced Color, including HDR, turned off. GameCompReady keeps AMD and NVIDIA profile values separate. **(not supported)** means that the software, driver or display could not be verified. [NVIDIA Control Panel Help](https://www.nvidia.com/content/Control-Panel-Help/vLatest/en-us/mergedProjects/Display/CS_Adjust_Color_Settings_Advanced.htm) · [NVIDIA NVAPI SDK](https://github.com/NVIDIA/nvapi) · [NVAPIWrapper implementation](https://github.com/falahati/NvAPIWrapper/blob/master/NvAPIWrapper/Native/DisplayApi.cs)
 
 GameCompReady saves the desktop colors and the color temperature mode before applying any changes. **Restore display** or **GCR Display Reset** restores those values even if the resolution stayed the same. Keep the same monitor connected for the reset. A backup from an older version may briefly bring up Adrenalin to restore the saved **Custom Color** switch. If a reset fails, GameCompReady retains the color backup for another attempt.
+
+NVIDIA's public output-color API covers signal settings such as color format and bit depth. GameCompReady leaves brightness, contrast, gamma and color temperature unavailable on NVIDIA because it cannot reliably restore the corresponding control-panel settings. [NVIDIA SDK reference](https://docs.nvidia.com/nvapi/group__dispcontrol.html) · [Microsoft gamma ramp notes](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp)
+
+### Testing NVIDIA Game Custom Colors
+
+**Live testing on NVIDIA hardware is pending.** Automated tests cover how the launcher saves and restores settings with a simulated NVIDIA driver. The following steps check the effect and reset on a real NVIDIA display.
+
+1. Note the current Digital Vibrance and Hue in NVIDIA Control Panel. Keep the same main display connected until the test is over.
+2. In GameCompReady, expand an installed game. Change an available slider enough to see the effect, check the game and press **RUN**.
+3. Confirm that the colors change on the main display. After the test, use **Restore display** and compare the values and the picture with the starting state.
+4. Send the tester's NVIDIA model, driver version, monitor connection, HDR state and the relevant launch log if a slider is missing or the reset fails.
 
 ## Diagnostics and bug reports
 

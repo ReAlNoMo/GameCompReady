@@ -73,6 +73,7 @@ bool gameHeadingShown = false;
 bool newDisplayApplied = false, gameStartRejected = false;
 bool newColorsApplied=false,runningResolution=false;
 std::optional<amdgamecolors::Values> runningColors;
+gamecolors::Vendor colorVendor=gamecolors::Vendor::None, runningColorVendor=gamecolors::Vendor::None;
 bool simulatedRun = false;
 unsigned long lastDisplayError = 0;
 bool trayVisible = false;
@@ -238,12 +239,12 @@ gamecolors::RestoreResult restoreGameColors(){
     if(result==gamecolors::RestoreResult::Restored)
         view.log(colorText(L"Spielfarben zurückgesetzt.",L"Game colors restored."),logview::Kind::Success);
     else if(result==gamecolors::RestoreResult::Failed)
-        view.log(colorText(L"Farb-Reset fehlgeschlagen. Adrenalin oder der gespeicherte Monitor war nicht erreichbar. Die Sicherung bleibt erhalten.",
-                           L"Color reset failed. Adrenalin or the saved display was unavailable. The backup was retained."),logview::Kind::Error);
+        view.log(colorText(L"Farb-Reset fehlgeschlagen. Der Grafiktreiber oder der gespeicherte Monitor war nicht erreichbar. Die Sicherung bleibt erhalten.",
+                           L"Color reset failed. The graphics driver or the saved display was unavailable. The backup was retained."),logview::Kind::Error);
     return result;
 }
 bool applyGameColors(){
-    const auto result=gamecolors::apply(colorSnapshotPath(),*runningColors);
+    const auto result=gamecolors::apply(colorSnapshotPath(),*runningColors,runningColorVendor);
     using Result=gamecolors::ApplyResult;
     if(result==Result::Applied){
         newColorsApplied=true;
@@ -253,8 +254,8 @@ bool applyGameColors(){
     const auto message=result==Result::PendingRestore||result==Result::RollbackFailed
         ?colorText(L"Vorherige Spielfarben zuerst über Anzeige zurücksetzen wiederherstellen.",
                    L"Use Restore display to recover the previous colors first.")
-        :colorText(L"Spielfarben konnten nicht sicher angewendet werden. Adrenalin oder der Hauptmonitor war nicht erreichbar.",
-                   L"Game colors could not be applied safely. Adrenalin or the main display was unavailable.");
+        :colorText(L"Spielfarben konnten nicht sicher angewendet werden. Der Grafiktreiber oder der Hauptmonitor war nicht erreichbar.",
+                   L"Game colors could not be applied safely. The graphics driver or the main display was unavailable.");
     view.log(message,logview::Kind::Error);
     return false;
 }
@@ -332,7 +333,7 @@ void startScan(HWND window) {
     scanInProgress = true;
     view.setColorEditingEnabled(false);
     for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language}) EnableWindow(GetDlgItem(window, id), FALSE);
-    for (size_t i = 0; i < apps.size(); ++i) EnableWindow(GetDlgItem(window, gui::AppFirst + static_cast<int>(i)), FALSE);
+    view.setAppEditingEnabled(false);
     showStatus(L"Installierte Programme werden gesucht …");
     try {
         std::thread([window]() {
@@ -399,15 +400,17 @@ GameModeStatus detectGameMode(const std::wstring& id) {
 void refreshColors(const profiles::Profile& profile){
     amdgamecolors::Values current{};
     amdgamecolors::Limits limits{};
-    const bool supported=amdgamecolors::detect(current,limits);
+    colorVendor=gamecolors::detect(current,limits);
+    const bool supported=colorVendor!=gamecolors::Vendor::None;
+    const auto& savedColors=colorVendor==gamecolors::Vendor::NVIDIA?profile.nvidiaGameColors:profile.gameColors;
     std::vector<gui::ColorRow> colors;
     for(const auto& app:apps)if(programs::isGame(app)&&(!app.path.empty()||programs::running(app))){
-        const auto saved=profile.gameColors.find(app.id);
-        const bool present=saved!=profile.gameColors.end();
+        const auto saved=savedColors.find(app.id);
+        const bool present=saved!=savedColors.end();
         colors.push_back({app.id,app.name,present&&saved->second.enabled,supported,present?saved->second.values:current});
     }
     std::sort(colors.begin(),colors.end(),[](const auto& a,const auto& b){return _wcsicmp(a.name.c_str(),b.name.c_str())<0;});
-    view.setGameColors(colors,limits);
+    view.setGameColors(colors,limits,colorVendor==gamecolors::Vendor::NVIDIA);
 }
 void refreshResolutionView(const profiles::Profile& profile){
     DEVMODEW mode{};
@@ -456,8 +459,9 @@ void refreshResolutionView(const profiles::Profile& profile){
     refreshColors(profile);
 }
 void captureResolutionSelection(profiles::Profile& profile){
+    auto& savedColors=colorVendor==gamecolors::Vendor::NVIDIA?profile.nvidiaGameColors:profile.gameColors;
     for(const auto& color:view.gameColors())if(color.selectable)
-        profile.gameColors[color.id]={color.checked,color.values};
+        savedColors[color.id]={color.checked,color.values};
     const auto selected=view.selectedGameResolutions();
     for(const auto& app:apps)
         if(view.canSelectGameResolution(app.id))
@@ -910,7 +914,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         if(wParam==priorityTimer){handlePriorityTimer(window);return 0;}
         break;
     case WM_CREATE:
-        view.create(window, reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(window, GWLP_HINSTANCE)));
+        if (!view.create(window,reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(window,GWLP_HINSTANCE))))return -1;
         {
             std::wstring error;
             bool firstNativeStart = GetFileAttributesW(profiles::path().c_str()) == INVALID_FILE_ATTRIBUTES;
@@ -945,12 +949,9 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         } else if (action == tray::Action::Exit) SendMessageW(window, WM_CLOSE, 0, 0);
         return 0;
     }
-    case WM_VSCROLL:
-        if (view.scroll(wParam)) return 0;
-        break;
     case WM_MOUSEWHEEL:
-        if (view.scroll(GET_WHEEL_DELTA_WPARAM(wParam)>0 ? SB_LINEUP : SB_LINEDOWN)) return 0;
-        break;
+        view.mouseWheel(wParam,lParam);
+        return 0;
     case scanStartMessage:
         startScan(window);
         return 0;
@@ -1230,6 +1231,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             auto selectedModes=view.selectedGameResolutions();
             runningResolution=!runningGameId.empty()&&std::find(selectedModes.begin(),selectedModes.end(),runningGameId)!=selectedModes.end();
             runningColors.reset();
+            runningColorVendor=colorVendor;
             for(const auto& color:view.gameColors())
                 if(color.id==runningGameId&&color.selectable&&color.checked)runningColors=color.values;
             const bool needsDisplayPreparation=runningResolution||runningColors.has_value();
@@ -1255,7 +1257,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
             faceitCancel.store(false);
             for (int id : {gui::Run, gui::Profile, gui::ProfileName, gui::ProfileCreate, gui::ProfileSave, gui::ProfileDelete, gui::Scan, gui::Settings, gui::Shortcut, gui::Restore, gui::ApplyResolution, gui::Diagnostics, gui::Language})
                 EnableWindow(GetDlgItem(window, id), FALSE);
-            for (size_t i = 0; i < apps.size(); ++i) EnableWindow(GetDlgItem(window, gui::AppFirst + static_cast<int>(i)), FALSE);
+            view.setAppEditingEnabled(false);
             SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             showStatus(L"Start läuft …");
             std::thread([window, selected, snapshot, needsDisplayPreparation, simulate]() {
@@ -1556,8 +1558,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     cls.hIconSm = launcherIcon;
     if (!RegisterClassExW(&cls)) return 1;
     HWND window = CreateWindowExW(0, windowClass, L"GameCompReady",
-                                  WS_OVERLAPPEDWINDOW | WS_VSCROLL | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
-                                  856, 900, nullptr, nullptr, instance, nullptr);
+                                  WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, CW_USEDEFAULT,
+                                  geometry::defaultLogicalWidth, 900, nullptr, nullptr, instance, nullptr);
     if (!window) return 1;
     const bool bufferedPaintInitialized=SUCCEEDED(BufferedPaintInit());
     BOOL dark = TRUE;
@@ -1574,8 +1576,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     }
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-        TranslateMessage(&message);
-        DispatchMessageW(&message);
+        const auto previousFocus=GetFocus();
+        const bool tab=message.message==WM_KEYDOWN&&message.wParam==VK_TAB&&IsWindowEnabled(window);
+        if (!tab||!IsDialogMessageW(window,&message)){
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        if(IsWindow(window)&&GetFocus()!=previousFocus)view.revealFocusedControl();
     }
     if(updateDownload.valid()){
         try{if(auto staged=updateDownload.get())updates::discard(*staged);}catch(...){}

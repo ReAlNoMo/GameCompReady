@@ -135,6 +135,22 @@ int main() {
  assert(gamecolors::apply(file,target,backend)==ApplyResult::PendingRestore);
  assert(device.writes==before && exists(file));
  assert(DeleteFileW(file.c_str()));
+ {
+  FakeColors nvidia;
+  nvidia.current={L"nvidia:fake-adapter|fake-monitor",std::nullopt,false,{0,0,0,0,50},0x10};
+  nvidia.limits={{{0,0,1},{0,0,1},{0,0,1},{0,0,1},{0,100,1}}};
+  const auto driver=nvidia.connection();
+  assert(gamecolors::apply(file,{6500,0,359,100,101},driver)==ApplyResult::Unsupported);
+  assert(!exists(file)&&nvidia.writes==0);
+  assert(gamecolors::apply(file,{6500,0,359,100,75},driver)==ApplyResult::Applied);
+  assert((nvidia.current.values==Values{0,0,0,0,75}));
+  assert(nvidia.current.controls==0x10&&!nvidia.current.temperatureEnabled);
+  nvidia.current.controls|=0x04;
+  assert(gamecolors::restore(file,driver)==RestoreResult::Failed&&exists(file));
+  nvidia.current.controls=0x10;
+  assert(gamecolors::restore(file,driver)==RestoreResult::Restored&&!exists(file));
+  assert((nvidia.current.values==Values{0,0,0,0,50}));
+ }
  assert(DeleteFileW((file+L".lock").c_str()));
  assert(RemoveDirectoryW(directory));
 }

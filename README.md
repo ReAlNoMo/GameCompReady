@@ -68,9 +68,10 @@ These games and clients are listed in GameCompReady. Their launch through GameCo
 
 ## 🎨 Game Custom Colors
 
-**AMD Software: Adrenalin Edition must be installed.** Under **Display Options → Game Custom Colors**, set the color temperature, brightness, hue, contrast and saturation for an installed game. GameCompReady applies those values to your main display before launch. The Adrenalin window can stay closed. Use **Restore display** to restore the saved desktop colors.
+Under **Display Options → Game Custom Colors**, set a profile for an installed game. GameCompReady applies the selected colors to the Windows main display before launch. **Restore display** restores the saved desktop colors.
 
-**Planned:** Game Custom Colors for NVIDIA graphics cards.
+- **AMD Adrenalin Edition** supports color temperature, brightness, hue, contrast and saturation.
+- **NVIDIA graphics driver (experimental)** can expose **Digital Vibrance** and **Hue** on the main display with HDR and Windows Advanced Color turned off. **Live testing on NVIDIA hardware is pending**, including the visible effect and restoring the original settings. See the [NVIDIA test steps](Native/Full/Guide.md#testing-nvidia-game-custom-colors).
 
 ## 📥 Recommendation: keep your games up to date
 

@@ -68,9 +68,10 @@ GameCompReady führt diese Spiele und Clients im Katalog. Ob der Start über Gam
 
 ## 🎨 Benutzerdefinierte Spielfarben
 
-**AMD Software: Adrenalin Edition muss installiert sein.** Unter **Anzeigeoptionen → Benutzerdefinierte Spielfarben** kannst du für ein installiertes Spiel die Farbtemperatur, Helligkeit, den Farbton, den Kontrast und die Sättigung einstellen. GameCompReady wendet die Werte vor dem Spielstart auf dem Hauptmonitor an. Das Adrenalin-Fenster kann geschlossen bleiben. Mit **Anzeige zurücksetzen** stellst du die gespeicherten Desktop-Farben wieder her.
+Unter **Anzeigeoptionen → Benutzerdefinierte Spielfarben** legst du die Farbwerte für ein installiertes Spiel fest. GameCompReady wendet sie vor dem Spielstart am Windows-Hauptmonitor an. **Anzeige zurücksetzen** stellt die gespeicherten Desktop-Farben wieder her.
 
-**Geplant:** Benutzerdefinierte Spielfarben für NVIDIA-Grafikkarten.
+- **AMD Adrenalin Edition** unterstützt Farbtemperatur, Helligkeit, Farbton, Kontrast und Sättigung.
+- **NVIDIA-Grafiktreiber (experimentell)** können **Digital Vibrance** und **Farbton** am Hauptmonitor bereitstellen. HDR und Windows Advanced Color müssen dafür ausgeschaltet sein. **Der Livetest auf NVIDIA-Hardware steht noch aus.** Er soll die sichtbare Wirkung und die Wiederherstellung der Ausgangswerte prüfen. [NVIDIA-Testschritte](Native/Full/Anleitung.md#nvidia-spielfarben-testen)
 
 ## 📥 Empfehlung: Spiele vor der Sitzung aktualisieren
 

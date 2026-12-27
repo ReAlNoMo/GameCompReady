@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -14,6 +15,7 @@ struct Snapshot {
     std::optional<bool> legacyMaster;
     bool temperatureEnabled=false;
     Values values{};
+    std::uint32_t controls=0x1f; // One bit per value in the display's color controls.
 };
 
 // Keep any automatically acquired Adrenalin window available throughout a transaction.
