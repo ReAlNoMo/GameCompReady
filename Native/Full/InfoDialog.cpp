@@ -124,7 +124,7 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
   const int appsEnd=group(s->english?L"Apps":L"Programme",apps,286,groupsTop,11,4);
   const int detailsY=std::max(gamesEnd,appsEnd);
   make(L"STATIC",s->english?L"Some installed apps may not be detected.":L"Installierte Apps werden nicht immer erkannt.",SS_LEFT,20,detailsY,520,24,19);
-  make(L"STATIC",s->english?L"Game Resolution":L"Spielauflösung",SS_LEFT,20,detailsY+31,520,22,resolutionHeadingId);
+  make(L"STATIC",s->english?L"Game Custom Resolution":L"Benutzerdefinierte Spielauflösung",SS_LEFT,20,detailsY+31,520,22,resolutionHeadingId);
   make(L"STATIC",s->english
    ?L"GameCompReady can apply the saved game resolution to your main monitor. When the game and desktop use the same resolution, Windows can switch between them faster because it does not have to change the display resolution."
    :L"GameCompReady kann die gespeicherte Spielauflösung auf den Hauptmonitor übernehmen. Nutzen Spiel und Desktop dieselbe Auflösung, kann der Wechsel zwischen Spiel und Desktop schneller gehen, weil Windows die Bildschirmauflösung dabei nicht umstellen muss.",

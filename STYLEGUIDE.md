@@ -8,7 +8,8 @@ Use the native main window as the visual reference for interface changes. Update
 |---|---|
 | Window background | `#111316` |
 | Cards and panels | `#1E2126` |
-| Highlighted resolution card | `#232220` |
+| Game Custom Resolution and Game Custom Audio background | `#232220` |
+| Game Custom Resolution and Game Custom Audio border | `#A35819` |
 | Input fields | `#111316` |
 | Buttons | `#272C34` |
 | Standard and card borders | `#353A42` / `#414852` |
@@ -52,19 +53,24 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 - Redraw only the affected area without unnecessary background erasure. Reuse controls and preserve their geometry when changing language or profile. Paint the main background together with its cards and borders. When scrolling a dialog, apply position changes together before repainting.
 - Write specific instructions and error messages. Clearly label destructive actions and preserve existing animations and profiles.
 
-## Lists and game resolutions
+## App lists and Original Settings
 
-- Place the display cards under Original Settings. Use the same heading style as Apps. Show the Windows main display’s graphics adapter below its original resolution in a smaller bold font. Align the name with the original mode value and scale it horizontally to match the value’s text width.
-- Place Game Custom Colors below the game resolution card. Show the localized AMD Adrenalin or NVIDIA graphics driver requirement below the heading, and show only the controls available for the active display. Give each row the same gamepad icon and text alignment as the resolution list. Keep one game editor expanded at a time, synchronize sliders with numeric input, and keep unavailable games visible with disabled checkboxes and localized support labels.
+- Use the same heading style for Original Settings and Apps. Inside Original Settings, stack Main Display, Game Custom Resolution, Game Custom Colors and Game Custom Audio in that order. Show the Windows main display’s graphics adapter below its original resolution in a smaller bold font. Align the name with the original mode value and scale it horizontally to match the value’s text width.
+- Show only the game selected under Games in Game Custom Resolution and Game Custom Colors. With no selection, use a short localized message in each card. For the selected game, show the localized AMD Adrenalin or NVIDIA graphics driver requirement in Game Custom Colors and expose the controls available for the active display. Use the same gamepad icon and text alignment in both rows. Synchronize sliders with numeric input and show unsupported settings with disabled controls and localized support labels.
 
-- Sort entries alphabetically within each group. Use orange semibold group headings and regular-weight app names, including for unavailable apps. A disabled checkbox must leave the app name readable.
+- Use separate Games and Platforms groups. Allow one checked game at a time and show each required platform as checked and unavailable for manual deselection. Sort entries alphabetically within each group. Add 10 logical pixels of separation before each group after the first and before Not Installed. Leave 7 logical pixels between a heading and its first app row. Use orange semibold group headings and regular-weight app names, including for unavailable apps. A disabled checkbox must leave the app name readable.
 - Space the checkbox, category icon and app name consistently. Wrap long names as needed and measure row heights so text and borders fit. Avoid overlapping or clipping adjacent rows. Keep hover, selection and focus distinct.
 - Display game resolutions with a gamepad icon and the format `Game | Width × Height`. Hide the refresh rate in this list. When Windows rejects the mode on the main display, append `(not supported)` or `(nicht unterstützt)` and disable its checkbox. Clearly label missing resolutions and modes that cannot be checked.
-- Size the Game Resolutions card to its hint and measured rows, with a small inset below the final row.
-- Place Audio below Game Custom Colors inside Original Settings. Use the same border, padding and section heading style as Main Display. Show the original Windows multimedia output in the same 21-pixel bold style as the original resolution and label its saved or current state. Below it, show the localized instruction and dark circular radio buttons with an orange dot for a single session output, including an option to keep the current Windows default.
-- Give Original Settings and the launch log independent scroll areas. Scroll Audio with the other Original Settings cards. Show a scrollbar inside a card only when its content overflows. Keep the card widths fixed and route the mouse wheel to the card under the pointer. Leave the window margin and gaps clear.
+- Size the Game Custom Resolution card to its hint and the selected game row, with a small inset below the row.
+- Give Original Settings and the launch log independent scroll areas. Scroll the four inner cards together inside Original Settings. Show a scrollbar inside a panel only when its content overflows. Keep the panel widths fixed and route the mouse wheel to the scroll area under the pointer. Leave the window margin and gaps clear.
 - Put missing apps in their own collapsible section inside the Apps scroll area. Scroll the app list inside its card, keep the heading and count visible and avoid moving the profile, display and launch-log areas when the list is expanded.
 - Use a fixed 898-logical-pixel client width with a 410-pixel apps column and a 428-pixel right column. Wrap longer lines and keep the width stable when changing language or expanding the app list. Fit the window to the monitor and allow resizing vertically. Keep the profile and status areas fixed. During launch, show a labeled muted-red cancel button with a stop icon and a brighter hover state in the footer in place of RUN and the display and audio restore action. Align the right edges of the display and log cards with the profile card, even when a panel has overflow. In narrow windows, stack the Apps and Original Settings areas and handle any overflow inside each area. Allow resolution rows to wrap. The main window has no outer scrollbar.
+
+### Game Custom Audio
+
+- Match the warm background and orange border of Game Custom Resolution. Carry the card background through its labels and radio rows. Use the same padding and heading style as Main Display. Directly below **Game Custom Audio**, show the original Windows multimedia output in the same 21-logical-pixel bold style as the original resolution. Wrap long device names to the card width. Measure the device name, status and instruction so each has room at the active DPI and in both languages.
+- Show the saved multimedia output while a restore snapshot exists. Before a snapshot exists, show the current Windows multimedia default. Use a short localized status under the bold value to identify the saved or current state, prompt the user to reconnect a saved device, or explain when the original output cannot be read.
+- Below the status, use a localized **Choose audio output for gaming:** row with the same right/down chevron and keyboard focus cue as the game color editor. Start collapsed. The row contains the prompt and the chevron. When expanded, start the radio group with **Keep Windows Default** and use an orange dot for the selected output. If the chosen device is unavailable, keep its entry selected and disabled in the expanded group.
 
 ## Dropdowns and dialogs
 
@@ -79,5 +85,7 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 
 - Check the main window, Settings, Info and changed dialogs in both languages. Compare headings, chevrons, icons, borders, spacing, hover and focus.
 - Check empty and full lists, long names, missing resolutions, unsupported modes and disabled controls at several DPI settings and window sizes. Scale geometry and typography from the 96-DPI reference per monitor.
+- In Game Custom Audio, check that selecting a gaming output leaves the bold original value intact. Compare the current default, a saved original and an unavailable output in both languages. Check that collapsing the options retains the profile selection and removes the hidden options from keyboard navigation. In a short window, expand the group and scroll to the last option.
+- Switch between two available games and clear the game selection. Check that the right-hand resolution and color cards follow the selection and that the required platform stays checked while its game is active.
 - Check modal behavior and dialog positioning on a secondary display. Check monitor loss and fallback separately.
 - Preserve keyboard operation, logical tab order, accessible names and visible focus. Use tooltips to supplement accessible names. Report automated checks and direct visual observations separately.

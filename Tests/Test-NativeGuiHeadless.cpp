@@ -154,7 +154,7 @@ int main() {
    assert(SendMessageW(first,BM_GETCHECK,0,0)==BST_UNCHECKED && SendMessageW(second,BM_GETCHECK,0,0)==BST_CHECKED && IsWindowEnabled(second));
    view.setApps({{L"One",true,true,CategoryIcon::Game},{L"Two",false,false,CategoryIcon::Platform}});assert(findControl(window,gui::AppFirst)==first&&!IsWindowEnabled(second));}
   view.setResolution(L"1920 × 1440",L"2560 × 1440 · 200 Hz",false);
-  {HWND original=findLabel(window,L"STATIC",L"Hauptmonitor · Ursprüngliche Auflösung");HWND game=findLabel(window,L"STATIC",L"Spielauflösungen");HWND log=findLabel(window,L"STATIC",L"Startprotokoll");assert(original&&game&&log);RECT a{},b{},c{};assert(GetWindowRect(original,&a)&&GetWindowRect(game,&b)&&GetWindowRect(log,&c));assert(a.bottom<b.top&&b.bottom<c.top);}
+  {HWND original=findLabel(window,L"STATIC",L"Hauptmonitor · Ursprüngliche Auflösung");HWND game=findLabel(window,L"STATIC",L"Benutzerdefinierte Spielauflösung");HWND log=findLabel(window,L"STATIC",L"Startprotokoll");assert(original&&game&&log);RECT a{},b{},c{};assert(GetWindowRect(original,&a)&&GetWindowRect(game,&b)&&GetWindowRect(log,&c));assert(a.bottom<b.top&&b.bottom<c.top);}
   {UINT dpi=GetDpiForWindow(window);if(!dpi)dpi=96;auto px=[&](int n){return MulDiv(n,dpi,96);};view.layout(px(856),px(1000));HDC dc=CreateCompatibleDC(nullptr);assert(dc);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=px(856);info.bmiHeader.biHeight=-px(1000);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;void* bits=nullptr;HBITMAP image=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);assert(image&&bits);HGDIOBJ old=SelectObject(dc,image);RECT area{0,0,px(856),px(1000)};HBRUSH bg=CreateSolidBrush(RGB(17,19,22));FillRect(dc,&area,bg);DeleteObject(bg);paintView(view,window,dc);const int logTop=localBounds(findControl(window,gui::LogPane)).top;assert(GetPixel(dc,localBounds(findControl(window,gui::DisplayPane)).left+px(18),logTop-px(18))==RGB(30,33,38));assert(GetPixel(dc,localBounds(findControl(window,gui::DisplayPane)).left+px(18),logTop-px(6))==RGB(17,19,22));assert(GetPixel(dc,localBounds(findControl(window,gui::DisplayPane)).left+px(18),logTop+px(7))==RGB(30,33,38));SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);}
   auto selected=view.selectedApps();assert(selected.size()==1 && selected[0]==0);
   assert(!IsWindowEnabled(findControl(window,gui::AppFirst+1)));
@@ -185,7 +185,7 @@ int main() {
    RemoveWindowSubclass(scan,countControlChanges,773);
   }
   wchar_t text[128]{};GetDlgItemTextW(window,gui::Scan,text,128);assert(std::wstring(text)==L"Detect installed apps");
-  {HWND original=findLabel(window,L"STATIC",L"Main Display · Original Resolution");HWND game=findLabel(window,L"STATIC",L"Game Resolutions");HWND log=findLabel(window,L"STATIC",L"Launch Log");assert(original&&game&&log);RECT a{},b{},c{};assert(GetWindowRect(original,&a)&&GetWindowRect(game,&b)&&GetWindowRect(log,&c));assert(a.bottom<b.top&&b.bottom<c.top);}
+  {HWND original=findLabel(window,L"STATIC",L"Main Display · Original Resolution");HWND game=findLabel(window,L"STATIC",L"Game Custom Resolution");HWND log=findLabel(window,L"STATIC",L"Launch Log");assert(original&&game&&log);RECT a{},b{},c{};assert(GetWindowRect(original,&a)&&GetWindowRect(game,&b)&&GetWindowRect(log,&c));assert(a.bottom<b.top&&b.bottom<c.top);}
   HWND tooltip=nullptr;for(HWND h=GetWindow(window,GW_HWNDFIRST);h;h=GetWindow(h,GW_HWNDNEXT)){wchar_t type[64]{};GetClassNameW(h,type,64);if(!wcscmp(type,TOOLTIPS_CLASSW)&&GetWindow(h,GW_OWNER)==window){tooltip=h;break;}}assert(tooltip);
   auto tipFor=[&](HWND control){wchar_t buffer[256]{};TOOLINFOW tool{};tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tool.uFlags=TTF_IDISHWND;tool.hwnd=GetParent(control);tool.uId=reinterpret_cast<UINT_PTR>(control);tool.lpszText=buffer;SendMessageW(tooltip,TTM_GETTEXTW,0,reinterpret_cast<LPARAM>(&tool));return std::wstring(buffer);};
   assert(tipFor(findControl(window,gui::MissingToggle))==L"Not found; it may still be installed");
@@ -233,7 +233,18 @@ int main() {
    assert(appsBounds.bottom<displayBounds.top&&originalRect.right<=displayBounds.right);
   }
   view.layout(MulDiv(856,dpi,96),MulDiv(1000,dpi,96));
-  view.setApps({{L"Counter-Strike 2",true,true,CategoryIcon::Game,L"Steam"},{L"Steam",true,true,CategoryIcon::Platform}});view.setLanguage(true);
+  view.setApps({{L"Counter-Strike 2",true,true,CategoryIcon::Game,L"Steam",true,true,gui::AppGroup::Games},
+                {L"Steam",true,true,CategoryIcon::Platform}});view.setLanguage(true);
+  {const HWND games=findLabel(window,L"STATIC",L"Games"),platforms=findLabel(window,L"STATIC",L"Platforms");
+   assert(games&&platforms);
+   const auto gameRow=localBounds(findControl(window,gui::AppFirst));
+   const auto platformRow=localBounds(findControl(window,gui::AppFirst+1));
+   const UINT dpi=GetDpiForWindow(window);
+   const auto px=[&](int size){return MulDiv(size,dpi?dpi:96,96);};
+   assert(gameRow.top-localBounds(games).bottom>=px(8));
+   assert(localBounds(platforms).top-gameRow.bottom>=px(14));
+   assert(platformRow.top-localBounds(platforms).bottom>=px(8));
+  }
   assert(findLabel(window,L"STATIC",L"Counter-Strike 2 - Steam required"));assert(findLabel(window,L"STATIC",L"Steam"));
   view.setAppState(1,true,false);assert(findLabel(window,L"STATIC",L"Steam"));view.setLanguage(false);
   assert(findLabel(window,L"STATIC",L"Counter-Strike 2 - Steam erforderlich"));assert(findLabel(window,L"STATIC",L"Steam"));
@@ -272,16 +283,30 @@ int main() {
   {
    const std::vector<gameaudio::Endpoint> endpoints{{L"speakers",L"Speakers"},{L"headphones",L"Headphones"}};
    view.setAudioOutputs(endpoints,L"speakers",{L"Headphones",gameaudio::OutputSource::Current});
+   assert(findLabel(window,L"STATIC",L"Game Custom Audio"));
    const HWND originalAudio=findLabel(window,L"STATIC",L"Headphones");
    const HWND originalMode=findLabel(window,L"STATIC",L"2560 × 1440 · 200 Hz");
    assert(originalAudio&&GetParent(originalAudio)==findControl(window,gui::DisplayPane));
    if(originalMode)assert(SendMessageW(originalMode,WM_GETFONT,0,0)==SendMessageW(originalAudio,WM_GETFONT,0,0));
    HWND speakers=findControl(window,gui::AudioFirst+1);
    HWND headphones=findControl(window,gui::AudioFirst+2);
+   HWND toggle=findLabel(window,L"BUTTON",L"Choose audio output for gaming:");
+   assert(toggle&&toggle==findControl(window,gui::AudioExpand));
    assert(view.selectedAudioOutput()==L"speakers"&&view.isAudioControl(headphones));
+   assert(!(GetWindowLongPtrW(headphones,GWL_STYLE)&WS_VISIBLE));
+   assert(view.toggleAudioOutputs(toggle));
+   assert(GetWindowLongPtrW(headphones,GWL_STYLE)&WS_VISIBLE);
    SendMessageW(headphones,BM_CLICK,0,0);
+   assert(view.selectAudioControl(headphones));
+   assert(view.toggleAudioOutputs(toggle));
+   assert(!(GetWindowLongPtrW(headphones,GWL_STYLE)&WS_VISIBLE));
+   assert(findLabel(window,L"BUTTON",L"Choose audio output for gaming:")==toggle);
+   assert(view.toggleAudioOutputs(toggle));
    assert(SendMessageW(speakers,BM_GETCHECK,0,0)==BST_UNCHECKED);
    assert(view.selectedAudioOutput()==L"headphones");
+   view.setLanguage(false);
+   assert(findLabel(window,L"BUTTON",L"Audioausgang fürs Spielen wählen:")==toggle);
+   view.setLanguage(true);
    assert(findLabel(window,L"STATIC",L"Headphones")==originalAudio);
    view.setAudioOutputs(endpoints,L"disconnected",{L"Original desktop speakers",gameaudio::OutputSource::Saved});
    assert(findLabel(window,L"STATIC",L"Original desktop speakers")==originalAudio);
@@ -294,6 +319,7 @@ int main() {
    SendMessageW(keepDefault,BM_CLICK,0,0);
    assert(view.selectAudioControl(keepDefault));
    assert(view.selectedAudioOutput().empty());
+   assert(view.toggleAudioOutputs(toggle));
   }
   {
    HWND display=findControl(window,gui::DisplayPane);
@@ -309,6 +335,7 @@ int main() {
    }
    view.setGameResolutions(rows);
    view.setAudioOutputs(endpoints,L"",{L"A long original desktop output name that must wrap above the audio choices",gameaudio::OutputSource::Current});
+   assert(view.toggleAudioOutputs(findControl(window,gui::AudioExpand)));
    const HWND resolution=findControl(window,gui::ResolutionFirst),output=findControl(window,gui::AudioFirst);
    const HWND lastOutput=findControl(window,gui::AudioFirst+16);
    const RECT initialLog=localBounds(log);
@@ -325,6 +352,7 @@ int main() {
    assert(GetWindowLongPtrW(scrollbar,GWL_STYLE)&WS_VISIBLE);
    view.clearLog();
    assert(!(GetWindowLongPtrW(scrollbar,GWL_STYLE)&WS_VISIBLE));
+   assert(view.toggleAudioOutputs(findControl(window,gui::AudioExpand)));
    view.setAudioOutputs({},L"",{});
    view.setGameResolutions({});
   }

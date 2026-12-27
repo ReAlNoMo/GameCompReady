@@ -9,7 +9,7 @@
 
 namespace checkboxstyle { namespace {
 constexpr wchar_t propertyName[] = L"MiniScripts.CS2Launcher.CheckboxStyle.OriginalProc";
-struct State { WNDPROC original; bool hovered=false; };
+struct State { WNDPROC original; COLORREF background; bool hovered=false; };
 LRESULT CALLBACK checkboxProc(HWND button, UINT message, WPARAM wParam, LPARAM lParam) {
     auto* state = static_cast<State*>(GetPropW(button, propertyName));
     if (!state) return DefWindowProcW(button, message, wParam, lParam);
@@ -26,7 +26,7 @@ LRESULT CALLBACK checkboxProc(HWND button, UINT message, WPARAM wParam, LPARAM l
     if (message == WM_PAINT) {
         PAINTSTRUCT paint{}; HDC dc = BeginPaint(button, &paint);
         RECT area{}; GetClientRect(button, &area);
-        HBRUSH background = CreateSolidBrush(RGB(30, 33, 38)); FillRect(dc, &area, background); DeleteObject(background);
+        HBRUSH background = CreateSolidBrush(state->background); FillRect(dc, &area, background); DeleteObject(background);
         UINT dpi = GetDpiForWindow(button); if (!dpi) dpi = 96;
         int side = std::min({MulDiv(16, static_cast<int>(dpi), 96), static_cast<int>(area.right), static_cast<int>(area.bottom)});
         int length = std::min(4096, GetWindowTextLengthW(button));
@@ -76,9 +76,10 @@ LRESULT CALLBACK checkboxProc(HWND button, UINT message, WPARAM wParam, LPARAM l
     return result;
 }
 }
-bool attach(HWND button) {
+bool attach(HWND button,COLORREF background) {
     if (!button || GetPropW(button, propertyName)) return false;
     auto* state = new (std::nothrow) State{}; if (!state) return false;
+    state->background=background;
     state->original = reinterpret_cast<WNDPROC>(GetWindowLongPtrW(button, GWLP_WNDPROC));
     if (!state->original || !SetPropW(button, propertyName, state)) { delete state; return false; }
     SetLastError(0);

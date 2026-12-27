@@ -10,8 +10,9 @@
 #include <string>
 #include <vector>
 namespace gui {
-enum : int { Profile=100, ProfileName, ProfileCreate, ProfileSave, ProfileDelete, Scan, Settings, Shortcut, Restore, Run, ApplyResolution, Diagnostics, Language, MissingToggle, Title, AppsPane, DisplayPane, LogPane, LaunchLog, CancelLaunch, AppFirst=200, ResolutionFirst=300, AppIconFirst=400, ResolutionIconFirst=500, ColorCheckFirst=600, ColorExpandFirst=640, ColorSliderFirst=680, ColorEditFirst=690, AudioFirst=800 };
-struct App { std::wstring name; bool available=false, selected=false; uiicons::CategoryIcon icon=uiicons::CategoryIcon::None; std::wstring dependencyName=L""; bool startable=true, selectable=true; };
+enum : int { Profile=100, ProfileName, ProfileCreate, ProfileSave, ProfileDelete, Scan, Settings, Shortcut, Restore, Run, ApplyResolution, Diagnostics, Language, MissingToggle, Title, AppsPane, DisplayPane, LogPane, LaunchLog, CancelLaunch, AppFirst=200, ResolutionFirst=300, AppIconFirst=400, ResolutionIconFirst=500, ColorCheckFirst=600, ColorExpandFirst=640, ColorSliderFirst=680, ColorEditFirst=690, AudioExpand=799, AudioFirst=800 };
+enum class AppGroup { Games, Platforms, Faceit, Voice, VoiceAlternatives, Desktop, Count };
+struct App { std::wstring name; bool available=false, selected=false; uiicons::CategoryIcon icon=uiicons::CategoryIcon::None; std::wstring dependencyName=L""; bool startable=true, selectable=true; AppGroup group=AppGroup::Platforms; };
 struct ResolutionRow { std::wstring id, name, value; bool checked=false, selectable=false; };
 struct ColorRow { std::wstring id, name; bool checked=false, selectable=false; amdgamecolors::Values values{}; };
 // Parent owns controls; parent receives WM_COMMAND with the identifiers above.
@@ -26,6 +27,7 @@ public:
  bool handleColorScroll(HWND control);
  void setAudioOutputs(const std::vector<gameaudio::Endpoint>& endpoints, const std::wstring& selected,
                       gameaudio::OriginalOutput original);
+ bool toggleAudioOutputs(HWND control);
  bool isAudioControl(HWND control) const;
  bool selectAudioControl(HWND control);
  std::wstring selectedAudioOutput() const;
@@ -68,8 +70,8 @@ private:
  std::vector<gameaudio::Endpoint> audioOutputs_;
  std::vector<HWND> audioButtons_;
  gameaudio::OriginalOutput originalAudio_;
- HWND audioHeading_=nullptr, audioValue_=nullptr, audioStatus_=nullptr, audioHint_=nullptr, audioGroupEnd_=nullptr;
- bool audioEditingEnabled_=true, audioUnavailable_=false;
+ HWND audioHeading_=nullptr, audioValue_=nullptr, audioStatus_=nullptr, audioExpand_=nullptr, audioGroupEnd_=nullptr;
+ bool audioEditingEnabled_=true, audioUnavailable_=false, audioOpen_=false;
  void updateAudioLabels();
-  UINT dpi_=96; bool english_=false, richLog_=false, originalSaved_=false, missingExpanded_=false; std::wstring gameValue_, originalValue_, displayAdapterName_; HWND parent_=nullptr, title_=nullptr, profile_=nullptr, name_=nullptr, create_=nullptr, save_=nullptr, del_=nullptr, scan_=nullptr, settings_=nullptr, shortcut_=nullptr, restore_=nullptr, run_=nullptr, cancel_=nullptr, apply_=nullptr, game_=nullptr, original_=nullptr, displayHeading_=nullptr, displayAdapter_=nullptr, log_=nullptr, status_=nullptr; HWND groups_[5]{}; HWND missingToggle_=nullptr; HWND profileLabel_=nullptr, appsTitle_=nullptr, appsCount_=nullptr; size_t availableCount_=0; bool hasSummary_=false; unsigned summaryStarted_=0, summaryAlready_=0, summaryNotices_=0; HWND statusLabel_=nullptr, summary_=nullptr, diagnostic_=nullptr, version_=nullptr, tooltip_=nullptr, language_=nullptr, gameNumber_=nullptr, originalNumber_=nullptr, gameHint_=nullptr, originalHint_=nullptr, logTitle_=nullptr, logScroll_=nullptr; HINSTANCE instance_=nullptr; HFONT font_=nullptr, appFont_=nullptr, titleFont_=nullptr, valueFont_=nullptr, headingFont_=nullptr, sectionFont_=nullptr; std::vector<HWND> apps_, icons_, labels_; std::vector<std::wstring> iconTooltips_,profileNames_; std::vector<App> appDefinitions_; std::vector<ResolutionRow> resolutionRows_; std::vector<HWND> resolutionChecks_, resolutionLabels_, resolutionValues_, resolutionIcons_; std::unique_ptr<hover::Tracker> hover_; bool updateAppLabel(size_t i); HWND make(const wchar_t* type,const wchar_t* text,DWORD style,int id, HWND owner=nullptr); };
+  UINT dpi_=96; bool english_=false, richLog_=false, originalSaved_=false, missingExpanded_=false; std::wstring gameValue_, originalValue_, displayAdapterName_; HWND parent_=nullptr, title_=nullptr, profile_=nullptr, name_=nullptr, create_=nullptr, save_=nullptr, del_=nullptr, scan_=nullptr, settings_=nullptr, shortcut_=nullptr, restore_=nullptr, run_=nullptr, cancel_=nullptr, apply_=nullptr, game_=nullptr, original_=nullptr, displayHeading_=nullptr, displayAdapter_=nullptr, log_=nullptr, status_=nullptr; HWND groups_[static_cast<size_t>(AppGroup::Count)]{}; HWND missingToggle_=nullptr; HWND profileLabel_=nullptr, appsTitle_=nullptr, appsCount_=nullptr; size_t availableCount_=0; bool hasSummary_=false; unsigned summaryStarted_=0, summaryAlready_=0, summaryNotices_=0; HWND statusLabel_=nullptr, summary_=nullptr, diagnostic_=nullptr, version_=nullptr, tooltip_=nullptr, language_=nullptr, gameNumber_=nullptr, originalNumber_=nullptr, gameHint_=nullptr, originalHint_=nullptr, logTitle_=nullptr, logScroll_=nullptr; HINSTANCE instance_=nullptr; HFONT font_=nullptr, appFont_=nullptr, titleFont_=nullptr, valueFont_=nullptr, headingFont_=nullptr, sectionFont_=nullptr; std::vector<HWND> apps_, icons_, labels_; std::vector<std::wstring> iconTooltips_,profileNames_; std::vector<App> appDefinitions_; std::vector<ResolutionRow> resolutionRows_; std::vector<HWND> resolutionChecks_, resolutionLabels_, resolutionValues_, resolutionIcons_; std::unique_ptr<hover::Tracker> hover_; bool updateAppLabel(size_t i); HWND make(const wchar_t* type,const wchar_t* text,DWORD style,int id, HWND owner=nullptr); };
 }

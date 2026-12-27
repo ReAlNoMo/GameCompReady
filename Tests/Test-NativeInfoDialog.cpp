@@ -69,7 +69,7 @@ void CALLBACK inspect(HWND,UINT,UINT_PTR timer,DWORD){
  const auto resolution=controlText(dialog,2);
  assert(resolution.find(english?L"game and desktop":L"Spiel und Desktop")!=std::wstring::npos);
  assert(resolution.find(english?L"does not have to change":L"nicht umstellen muss")!=std::wstring::npos);
- assert(controlText(dialog,17)==(english?L"Game Resolution":L"Spielauflösung"));
+ assert(controlText(dialog,17)==(english?L"Game Custom Resolution":L"Benutzerdefinierte Spielauflösung"));
  assert(controlText(dialog,18)==(english?L"Recommendations":L"Empfehlungen"));
  assert(controlText(dialog,13).find(L"Steam")!=std::wstring::npos);
  assert(controlText(dialog,12)==(english?L"Tools":L"Werkzeuge"));

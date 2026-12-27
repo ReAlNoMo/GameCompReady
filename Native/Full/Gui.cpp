@@ -17,10 +17,9 @@ constexpr int displayHeadingSpace=26, displayAdapterSpace=22;
 constexpr int displayDetailsSpace=displayHeadingSpace+displayAdapterSpace;
 constexpr int colorEditorLine=27;
 constexpr COLORREF colorPanel=RGB(30,33,38);
+constexpr COLORREF customCardFill=RGB(35,34,32), customCardBorder=RGB(163,88,25);
 constexpr wchar_t resolutionHintEn[]=L"Apply the game resolution to the main display to speed up switching between game and desktop.";
 constexpr wchar_t resolutionHintDe[]=L"Spielauflösung auf den Hauptmonitor übernehmen, um den Wechsel zwischen Spiel und Desktop zu beschleunigen.";
-constexpr wchar_t audioHintEn[]=L"Choose your audio output for gaming.";
-constexpr wchar_t audioHintDe[]=L"Wähle deinen Audioausgang fürs Spielen.";
 constexpr wchar_t colorRequirementEn[]=L"Requires AMD Adrenalin Edition or an NVIDIA graphics driver.";
 constexpr wchar_t colorRequirementDe[]=L"Erfordert AMD Adrenalin Edition oder einen NVIDIA-Grafiktreiber.";
 constexpr const wchar_t* colorNamesEn[]={L"Color temperature",L"Brightness",L"Hue",L"Contrast",L"Saturation"};
@@ -176,7 +175,7 @@ displayPane_.window=launcherpane::create(p,i,DisplayPane,this,paneInput);
 logPane_.window=launcherpane::create(p,i,LogPane,this,paneInput);
 if(!appPane_.window||!displayPane_.window||!logPane_.window)return false;
 hover_=std::make_unique<hover::Tracker>(p);
-appsHover_=std::make_unique<hover::Tracker>(appPane_.window);font_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); appFont_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); titleFont_=CreateFontW(-28,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); valueFont_=CreateFontW(-21,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");headingFont_=CreateFontW(-16,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");sectionFont_=CreateFontW(-14,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); for(auto& group:groups_)group=make(L"STATIC",L"",SS_NOPREFIX,0,appPane_.window);title_=make(L"STATIC",L"GameCompReady",SS_OWNERDRAW,Title); SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);version_=make(L"STATIC",L"Native Entwicklungsversion",0,0);diagnostic_=make(L"BUTTON",L"Informationen",BS_PUSHBUTTON,Diagnostics);language_=make(L"BUTTON",L"DE",BS_PUSHBUTTON,Language);scan_=make(L"BUTTON",L"Installierte Programme suchen",BS_PUSHBUTTON,Scan);profileLabel_=make(L"STATIC",L"Profil:",0,0);appsTitle_=make(L"STATIC",L"Programme",0,0);appsCount_=make(L"STATIC",L"",0,0);missingToggle_=make(L"BUTTON",L"",BS_PUSHBUTTON,MissingToggle,appPane_.window);profile_=make(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,Profile);comboOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(profile_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(darkComboProc)));name_=make(L"EDIT",L"",WS_BORDER|ES_AUTOHSCROLL,ProfileName);nameOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(name_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(nameEditProc)));create_=make(L"BUTTON",L"+",BS_PUSHBUTTON,ProfileCreate);save_=make(L"BUTTON",L"Speichern",BS_PUSHBUTTON,ProfileSave);del_=make(L"BUTTON",L"Löschen",BS_PUSHBUTTON,ProfileDelete);apply_=make(L"BUTTON",L"CS2-Auflösung übernehmen",BS_AUTOCHECKBOX,ApplyResolution);checkboxstyle::attach(apply_);game_=make(L"STATIC",L"CS2-Auflösung: –",0,0,displayPane_.window);original_=make(L"STATIC",L"Ursprüngliche Auflösung",0,0,displayPane_.window);displayHeading_=make(L"STATIC",L"Originaleinstellungen",0,0,displayPane_.window);displayAdapter_=make(L"STATIC",L"",SS_OWNERDRAW,0,displayPane_.window);gameNumber_=make(L"STATIC",L"–",0,0,displayPane_.window);originalNumber_=make(L"STATIC",L"–",0,0,displayPane_.window);gameHint_=make(L"STATIC",L"",0,0,displayPane_.window);originalHint_=make(L"STATIC",L"",0,0,displayPane_.window);logTitle_=make(L"STATIC",L"Startprotokoll",0,0,logPane_.window);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(displayAdapter_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);log_=logview::create(logPane_.window,instance_,LaunchLog,font_);richLog_=log_!=nullptr;if(!log_){log_=make(L"EDIT",L"",WS_TABSTOP|WS_BORDER|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,LaunchLog,logPane_.window);if(log_)SetWindowTextW(log_,L"Farbiges Protokoll nicht verfügbar / Colored log unavailable.\r\n");}WNDCLASSW sc{};sc.lpfnWndProc=darkScrollProc;sc.hInstance=instance_;sc.lpszClassName=scrollClass;sc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));RegisterClassW(&sc);logScroll_=CreateWindowExW(0,scrollClass,L"",WS_CHILD,0,0,10,10,logPane_.window,nullptr,instance_,nullptr);SetWindowLongPtrW(logScroll_,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(log_));SetPropW(log_,L"CS2DarkLogScroll",logScroll_);logOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(log_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(logEditProc)));statusLabel_=make(L"STATIC",L"Status",0,0);summary_=make(L"STATIC",L"",SS_RIGHT,0);status_=make(L"STATIC",L"Bereit",0,0);shortcut_=make(L"BUTTON",L"Desktoplink",BS_PUSHBUTTON,Shortcut);settings_=make(L"BUTTON",L"Einstellungen",BS_PUSHBUTTON,Settings);restore_=make(L"BUTTON",L"Originaleinstellungen wiederherstellen",BS_PUSHBUTTON,Restore);run_=make(L"BUTTON",L"RUN",BS_PUSHBUTTON,Run);cancel_=make(L"BUTTON",L"Start abbrechen",BS_PUSHBUTTON|WS_TABSTOP,CancelLaunch);ShowWindow(cancel_,SW_HIDE); for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{groups_[0],groups_[1],groups_[2],groups_[3],groups_[4],game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE); HMODULE lib=LoadLibraryExW(L"comctl32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32); if(lib){auto address=GetProcAddress(lib,"InitCommonControlsEx"); using InitFn=BOOL(WINAPI*)(const INITCOMMONCONTROLSEX*); InitFn init=nullptr; static_assert(sizeof(init)==sizeof(address),"pointer size");std::memcpy(&init,&address,sizeof(init));INITCOMMONCONTROLSEX initInfo{sizeof(initInfo),ICC_WIN95_CLASSES};if(init)init(&initInfo);tooltip_=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,parent_,nullptr,instance_,nullptr); appsHover_->attachAction(missingToggle_);hover_->attachAction(scan_);hover_->attachAction(profile_);hover_->attachAction(name_);HWND controls[]={create_,save_,del_,settings_,shortcut_,restore_,run_,cancel_,diagnostic_,language_};for(HWND control:controls){hover_->attachAction(control);TOOLINFOW tool{};tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tool.uFlags=TTF_IDISHWND|TTF_SUBCLASS;tool.hwnd=parent_;tool.uId=reinterpret_cast<UINT_PTR>(control);tool.lpszText=const_cast<wchar_t*>(L" ");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tool));} TOOLINFOW missingTip{};missingTip.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));missingTip.uFlags=TTF_IDISHWND|TTF_SUBCLASS;missingTip.hwnd=appPane_.window;missingTip.uId=reinterpret_cast<UINT_PTR>(missingToggle_);missingTip.lpszText=const_cast<wchar_t*>(L"Nicht gefunden; kann installiert sein");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&missingTip)); TOOLINFOW logo{};logo.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));logo.uFlags=TTF_SUBCLASS;logo.hwnd=parent_;logo.uId=1;logo.lpszText=const_cast<wchar_t*>(L"GameCompReady");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&logo));}return true;}
+appsHover_=std::make_unique<hover::Tracker>(appPane_.window);font_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); appFont_=CreateFontW(-14,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); titleFont_=CreateFontW(-28,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); valueFont_=CreateFontW(-21,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");headingFont_=CreateFontW(-16,0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");sectionFont_=CreateFontW(-14,0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI"); for(auto& group:groups_)group=make(L"STATIC",L"",SS_NOPREFIX,0,appPane_.window);title_=make(L"STATIC",L"GameCompReady",SS_OWNERDRAW,Title); SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);version_=make(L"STATIC",L"Native Entwicklungsversion",0,0);diagnostic_=make(L"BUTTON",L"Informationen",BS_PUSHBUTTON,Diagnostics);language_=make(L"BUTTON",L"DE",BS_PUSHBUTTON,Language);scan_=make(L"BUTTON",L"Installierte Programme suchen",BS_PUSHBUTTON,Scan);profileLabel_=make(L"STATIC",L"Profil:",0,0);appsTitle_=make(L"STATIC",L"Programme",0,0);appsCount_=make(L"STATIC",L"",0,0);missingToggle_=make(L"BUTTON",L"",BS_PUSHBUTTON,MissingToggle,appPane_.window);profile_=make(L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL,Profile);comboOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(profile_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(darkComboProc)));name_=make(L"EDIT",L"",WS_BORDER|ES_AUTOHSCROLL,ProfileName);nameOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(name_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(nameEditProc)));create_=make(L"BUTTON",L"+",BS_PUSHBUTTON,ProfileCreate);save_=make(L"BUTTON",L"Speichern",BS_PUSHBUTTON,ProfileSave);del_=make(L"BUTTON",L"Löschen",BS_PUSHBUTTON,ProfileDelete);apply_=make(L"BUTTON",L"CS2-Auflösung übernehmen",BS_AUTOCHECKBOX,ApplyResolution);checkboxstyle::attach(apply_);game_=make(L"STATIC",L"CS2-Auflösung: –",0,0,displayPane_.window);original_=make(L"STATIC",L"Ursprüngliche Auflösung",0,0,displayPane_.window);displayHeading_=make(L"STATIC",L"Originaleinstellungen",0,0,displayPane_.window);displayAdapter_=make(L"STATIC",L"",SS_OWNERDRAW,0,displayPane_.window);gameNumber_=make(L"STATIC",L"–",0,0,displayPane_.window);originalNumber_=make(L"STATIC",L"–",0,0,displayPane_.window);gameHint_=make(L"STATIC",L"",0,0,displayPane_.window);originalHint_=make(L"STATIC",L"",0,0,displayPane_.window);logTitle_=make(L"STATIC",L"Startprotokoll",0,0,logPane_.window);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(displayAdapter_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);log_=logview::create(logPane_.window,instance_,LaunchLog,font_);richLog_=log_!=nullptr;if(!log_){log_=make(L"EDIT",L"",WS_TABSTOP|WS_BORDER|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,LaunchLog,logPane_.window);if(log_)SetWindowTextW(log_,L"Farbiges Protokoll nicht verfügbar / Colored log unavailable.\r\n");}WNDCLASSW sc{};sc.lpfnWndProc=darkScrollProc;sc.hInstance=instance_;sc.lpszClassName=scrollClass;sc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));RegisterClassW(&sc);logScroll_=CreateWindowExW(0,scrollClass,L"",WS_CHILD,0,0,10,10,logPane_.window,nullptr,instance_,nullptr);SetWindowLongPtrW(logScroll_,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(log_));SetPropW(log_,L"CS2DarkLogScroll",logScroll_);logOriginal=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(log_,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(logEditProc)));statusLabel_=make(L"STATIC",L"Status",0,0);summary_=make(L"STATIC",L"",SS_RIGHT,0);status_=make(L"STATIC",L"Bereit",0,0);shortcut_=make(L"BUTTON",L"Desktoplink",BS_PUSHBUTTON,Shortcut);settings_=make(L"BUTTON",L"Einstellungen",BS_PUSHBUTTON,Settings);restore_=make(L"BUTTON",L"Originaleinstellungen wiederherstellen",BS_PUSHBUTTON,Restore);run_=make(L"BUTTON",L"RUN",BS_PUSHBUTTON,Run);cancel_=make(L"BUTTON",L"Start abbrechen",BS_PUSHBUTTON|WS_TABSTOP,CancelLaunch);ShowWindow(cancel_,SW_HIDE); for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND group:groups_)SendMessageW(group,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND h:{game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE); HMODULE lib=LoadLibraryExW(L"comctl32.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32); if(lib){auto address=GetProcAddress(lib,"InitCommonControlsEx"); using InitFn=BOOL(WINAPI*)(const INITCOMMONCONTROLSEX*); InitFn init=nullptr; static_assert(sizeof(init)==sizeof(address),"pointer size");std::memcpy(&init,&address,sizeof(init));INITCOMMONCONTROLSEX initInfo{sizeof(initInfo),ICC_WIN95_CLASSES};if(init)init(&initInfo);tooltip_=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,parent_,nullptr,instance_,nullptr); appsHover_->attachAction(missingToggle_);hover_->attachAction(scan_);hover_->attachAction(profile_);hover_->attachAction(name_);HWND controls[]={create_,save_,del_,settings_,shortcut_,restore_,run_,cancel_,diagnostic_,language_};for(HWND control:controls){hover_->attachAction(control);TOOLINFOW tool{};tool.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tool.uFlags=TTF_IDISHWND|TTF_SUBCLASS;tool.hwnd=parent_;tool.uId=reinterpret_cast<UINT_PTR>(control);tool.lpszText=const_cast<wchar_t*>(L" ");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tool));} TOOLINFOW missingTip{};missingTip.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));missingTip.uFlags=TTF_IDISHWND|TTF_SUBCLASS;missingTip.hwnd=appPane_.window;missingTip.uId=reinterpret_cast<UINT_PTR>(missingToggle_);missingTip.lpszText=const_cast<wchar_t*>(L"Nicht gefunden; kann installiert sein");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&missingTip)); TOOLINFOW logo{};logo.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));logo.uFlags=TTF_SUBCLASS;logo.hwnd=parent_;logo.uId=1;logo.lpszText=const_cast<wchar_t*>(L"GameCompReady");SendMessageW(tooltip_,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&logo));}return true;}
 void View::layout(int w,int h){
  UINT dpi=GetDpiForWindow(parent_);if(!dpi)dpi=96;
  if(dpi!=dpi_){dpi_=dpi;
@@ -186,7 +185,7 @@ void View::layout(int w,int h){
  valueFont_=CreateFontW(-MulDiv(21,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  titleFont_=CreateFontW(-MulDiv(28,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  headingFont_=CreateFontW(-MulDiv(16,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");sectionFont_=CreateFontW(-MulDiv(14,dpi,96),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
- EnumChildWindows(parent_,[](HWND child,LPARAM value)->BOOL{SendMessageW(child,WM_SETFONT,static_cast<WPARAM>(value),TRUE);return TRUE;},reinterpret_cast<LPARAM>(font_));SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(displayAdapter_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{groups_[0],groups_[1],groups_[2],groups_[3],groups_[4],game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND label:labels_)SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(appFont_),TRUE);if(colorHeading_)SendMessageW(colorHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioHeading_)SendMessageW(audioHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioValue_)SendMessageW(audioValue_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);if(old)DeleteObject(old);if(oldApp)DeleteObject(oldApp);if(oldTitle)DeleteObject(oldTitle);if(oldValue)DeleteObject(oldValue);if(oldHeading)DeleteObject(oldHeading);if(oldSection)DeleteObject(oldSection);}
+ EnumChildWindows(parent_,[](HWND child,LPARAM value)->BOOL{SendMessageW(child,WM_SETFONT,static_cast<WPARAM>(value),TRUE);return TRUE;},reinterpret_cast<LPARAM>(font_));SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(displayAdapter_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND group:groups_)SendMessageW(group,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND h:{game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND label:labels_)SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(appFont_),TRUE);if(colorHeading_)SendMessageW(colorHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioHeading_)SendMessageW(audioHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioValue_)SendMessageW(audioValue_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);if(old)DeleteObject(old);if(oldApp)DeleteObject(oldApp);if(oldTitle)DeleteObject(oldTitle);if(oldValue)DeleteObject(oldValue);if(oldHeading)DeleteObject(oldHeading);if(oldSection)DeleteObject(oldSection);}
  w=MulDiv(w,96,dpi);
  h=MulDiv(h,96,dpi);
  constexpr int margin=geometry::windowMargin,gap=geometry::columnGap;
@@ -299,16 +298,21 @@ void View::layout(int w,int h){
   return _wcsicmp(appDefinitions_[a].name.c_str(),appDefinitions_[b].name.c_str())<0;
  });
  std::vector<int> appY(apps_.size(),-1);
- std::array<int,5> groupY{-1,-1,-1,-1,-1};
- int listY=2;
- for(int group=0;group<5;++group)for(size_t i:order){
-  const int type=(i<2||i>=11)?0:i<4?1:(i==5||i==6)?3:i<9?2:4;
-  if(type!=group||!appDefinitions_[i].available)continue;
-  if(groupY[group]<0){groupY[group]=listY;listY+=23;}
+ std::array<int,static_cast<size_t>(AppGroup::Count)> groupY;
+ groupY.fill(-1);
+ constexpr int listTop=2, groupGap=10, groupHeadingHeight=21, headingGap=7;
+ int listY=listTop;
+ for(size_t group=0;group<groupY.size();++group)for(size_t i:order){
+  if(appDefinitions_[i].group!=static_cast<AppGroup>(group)||!appDefinitions_[i].available)continue;
+  if(groupY[group]<0){
+   if(listY>listTop)listY+=groupGap;
+   groupY[group]=listY;
+   listY+=groupHeadingHeight+headingGap;
+  }
   appY[i]=listY;listY+=heights[i]+4;
  }
- const int missingY=listY;
- listY+=36;
+ const int missingY=listY+(listY>listTop?groupGap:0);
+ listY=missingY+36;
  if(missingExpanded_)for(size_t i:order)if(!appDefinitions_[i].available){
   appY[i]=listY;listY+=heights[i]+4;
  }
@@ -327,7 +331,7 @@ void View::layout(int w,int h){
  }
  for(size_t i=0;i<groupY.size();++i){
   show(appPane_,groups_[i],groupY[i]>=0);
-  if(groupY[i]>=0)place(groups_[i],10,groupY[i],appWidth-10,21,&appPane_);
+  if(groupY[i]>=0)place(groups_[i],10,groupY[i],appWidth-10,groupHeadingHeight,&appPane_);
  }
  place(missingToggle_,10,missingY,appWidth-12,32,&appPane_);
  if(appsHover_)appsHover_->setRows(std::move(rows));
@@ -338,7 +342,7 @@ void View::layout(int w,int h){
  const int rightWidth=std::max(1,rw-16);
  const int resolutionTop=283+detail;
  const int hintTop=resolutionTop+30;
- int audioHintHeight=19,audioStatusHeight=19,audioValueHeight=27;
+ int audioChoiceHeight=29,audioStatusHeight=19,audioValueHeight=27;
  int hintHeight=resolutionRows_.empty()?22:42;
  std::vector<int> resolutionHeights(resolutionRows_.size(),30);
  if(HDC dc=GetDC(displayPane_.window)){
@@ -348,13 +352,13 @@ void View::layout(int w,int h){
    DrawTextW(dc,label.c_str(),-1,&bounds,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX);
    return MulDiv(bounds.bottom,96,dpi_)+3;
   };
-  if(audioHint_){
+  if(audioExpand_){
    const auto text=[](HWND control){
     std::wstring label(GetWindowTextLengthW(control)+1,L'\0');
     label.resize(GetWindowTextW(control,label.data(),static_cast<int>(label.size())));
     return label;
    };
-   audioHintHeight=measure(english_?audioHintEn:audioHintDe,rightWidth-40);
+   audioChoiceHeight=std::max(29,measure(text(audioExpand_),rightWidth-67)+7);
    audioStatusHeight=measure(text(audioStatus_),rightWidth-40);
    SelectObject(dc,valueFont_);
    audioValueHeight=std::max(27,measure(text(audioValue_),rightWidth-40));
@@ -373,7 +377,7 @@ void View::layout(int w,int h){
  for(int height:resolutionHeights)resolutionBottom+=height;
  colorRowHeight_=rightWidth<330?42:32;
  int requirementHeight=38;
- if(colorRequirement_){
+ if(colorRequirement_&&!colorRows_.empty()){
   if(HDC dc=GetDC(displayPane_.window)){
    const auto old=SelectObject(dc,font_);
    int needed=22;
@@ -390,14 +394,14 @@ void View::layout(int w,int h){
  const auto editorFields=std::count_if(colorLimits_.begin(),colorLimits_.end(),[](const auto& range){return colorTicks(range)>0;});
  const int editorHeight=static_cast<int>(editorFields)*colorEditorLine+8;
  const int colorTop=resolutionBottom+12;
- const int colorHeight=colorHeading_?requirementHeight+(colorRows_.empty()?58:
-     36+static_cast<int>(colorRows_.size())*colorRowHeight_+(colorOpen_>=0?editorHeight:0)):0;
+ const int colorHeight=!colorHeading_?0:colorRows_.empty()?58:
+     requirementHeight+36+static_cast<int>(colorRows_.size())*colorRowHeight_+(colorOpen_>=0?editorHeight:0);
  const int audioTop=(colorHeight?colorTop+colorHeight:resolutionBottom)+12;
  const int audioValueTop=audioTop+28;
  const int audioStatusTop=audioValueTop+audioValueHeight;
- const int audioHintTop=audioStatusTop+audioStatusHeight+7;
- const int audioRowsTop=audioHintTop+audioHintHeight+3;
- const int audioHeight=audioHeading_?audioRowsTop-audioTop+static_cast<int>(audioButtons_.size())*27+6:0;
+ const int audioChoiceTop=audioStatusTop+audioStatusHeight+5;
+ const int audioRowsTop=audioChoiceTop+audioChoiceHeight;
+ const int audioHeight=audioHeading_?audioRowsTop-audioTop+(audioOpen_?static_cast<int>(audioButtons_.size())*27:0)+6:0;
  const int displayHeight=audioTop+audioHeight+(audioHeight?12:0)-176;
  const int cardGap=std::min(12,rightPaneHeight/12);
  const int cardBudget=std::max(3,rightPaneHeight-cardGap);
@@ -429,10 +433,11 @@ void View::layout(int w,int h){
  }
  if(colorHeading_){
   right(colorHeading_,20,colorTop+7,rightWidth-40,20);
-  right(colorRequirement_,20,colorTop+30,rightWidth-40,requirementHeight);
+  show(displayPane_,colorRequirement_,!colorRows_.empty());
+  if(!colorRows_.empty())right(colorRequirement_,20,colorTop+30,rightWidth-40,requirementHeight);
   int top=colorTop+32+requirementHeight;
   show(displayPane_,colorEmptyHint_,colorRows_.empty());
-  if(colorRows_.empty())right(colorEmptyHint_,20,top,rightWidth-40,22);
+  if(colorRows_.empty())right(colorEmptyHint_,20,colorTop+30,rightWidth-40,22);
   for(size_t i=0;i<colorRows_.size();++i){
    right(colorChecks_[i],24,top+(colorRowHeight_-27)/2,22,27);
    right(colorExpand_[i],49,top+1,rightWidth-69,colorRowHeight_-3);
@@ -459,9 +464,11 @@ void View::layout(int w,int h){
   right(audioHeading_,20,audioTop+7,rightWidth-40,20);
   right(audioValue_,20,audioValueTop,rightWidth-40,audioValueHeight);
   right(audioStatus_,20,audioStatusTop,rightWidth-40,audioStatusHeight);
-  right(audioHint_,20,audioHintTop,rightWidth-40,audioHintHeight);
-  for(size_t i=0;i<audioButtons_.size();++i)
-   right(audioButtons_[i],22,audioRowsTop+static_cast<int>(i)*27,rightWidth-46,26);
+  right(audioExpand_,20,audioChoiceTop,rightWidth-40,audioChoiceHeight);
+  for(size_t i=0;i<audioButtons_.size();++i){
+   show(displayPane_,audioButtons_[i],audioOpen_);
+   if(audioOpen_)right(audioButtons_[i],22,audioRowsTop+static_cast<int>(i)*27,rightWidth-46,26);
+  }
  }
  const int logBodyTop=std::clamp(logPage/2,24,40);
  const int logHeight=std::max(1,logPage-logBodyTop-8);
@@ -475,9 +482,9 @@ void View::layout(int w,int h){
  box(rightParts,0,0,rw,displayPage,colorPanel,edge,8);
  box(rightParts,12,13+rightHeading,rightWidth-24,82+displayAdapterSpace,colorPanel,frame,7,shift);
  box(rightParts,12,107+detail,rightWidth-24,resolutionBottom-resolutionTop,
-     RGB(35,34,32),RGB(163,88,25),7,shift);
+     customCardFill,customCardBorder,7,shift);
  if(colorHeight)box(rightParts,12,colorTop-176,rightWidth-24,colorHeight,colorPanel,frame,7,shift);
- if(audioHeight)box(rightParts,12,audioTop-176,rightWidth-24,audioHeight,colorPanel,frame,7,shift);
+ if(audioHeight)box(rightParts,12,audioTop-176,rightWidth-24,audioHeight,customCardFill,customCardBorder,7,shift);
  setDecorations(displayPane_.window,displayPane_.decorations,std::move(rightParts));
  std::vector<Decoration> logParts;
  box(logParts,0,0,rw,logPage,colorPanel,edge,8);
@@ -645,7 +652,7 @@ void View::setGameResolutions(const std::vector<ResolutionRow>& rows){
   for(size_t i=0;i<rows.size();++i){
    const int row=static_cast<int>(i);
    HWND check=make(L"BUTTON",L"",BS_AUTOCHECKBOX|WS_TABSTOP,ResolutionFirst+row,displayPane_.window);
-   checkboxstyle::attach(check);
+   checkboxstyle::attach(check,customCardFill);
    HWND label=make(L"STATIC",L"",SS_LEFT|SS_NOTIFY,0,displayPane_.window);
    HWND value=make(L"STATIC",L"",SS_LEFT|SS_NOTIFY,0,displayPane_.window);
    HWND icon=make(L"STATIC",L"",SS_OWNERDRAW|SS_NOTIFY,ResolutionIconFirst+row,displayPane_.window);
@@ -659,7 +666,7 @@ void View::setGameResolutions(const std::vector<ResolutionRow>& rows){
  for(size_t i=0;i<rows.size();++i){if(!same||rows[i].name!=resolutionRows_[i].name||rows[i].value!=resolutionRows_[i].value){std::wstring line=rows[i].name+L" | "+rows[i].value;SetWindowTextW(resolutionLabels_[i],line.c_str());}if(!same||rows[i].value!=resolutionRows_[i].value)SetWindowTextW(resolutionValues_[i],rows[i].value.c_str());bool checked=rows[i].checked&&rows[i].selectable;if((SendMessageW(resolutionChecks_[i],BM_GETCHECK,0,0)==BST_CHECKED)!=checked)SendMessageW(resolutionChecks_[i],BM_SETCHECK,checked?BST_CHECKED:BST_UNCHECKED,0);if((IsWindowEnabled(resolutionChecks_[i])!=FALSE)!=rows[i].selectable){EnableWindow(resolutionChecks_[i],rows[i].selectable);InvalidateRect(resolutionIcons_[i],nullptr,FALSE);}if((IsWindowEnabled(resolutionValues_[i])!=FALSE)!=rows[i].selectable)EnableWindow(resolutionValues_[i],rows[i].selectable);}
  const bool geometryChanged=!same||!std::equal(rows.begin(),rows.end(),resolutionRows_.begin(),
   [](const ResolutionRow& a,const ResolutionRow& b){return a.name==b.name&&a.value==b.value;});
- resolutionRows_=rows;if(geometryChanged){if(!rows.empty()){SetWindowTextW(game_,english_?L"Game Resolutions":L"Spielauflösungen");SetWindowTextW(gameHint_,english_?resolutionHintEn:resolutionHintDe);}RECT client{};GetClientRect(parent_,&client);layout(client.right,client.bottom);}
+ resolutionRows_=rows;if(geometryChanged){setText(gameHint_,rows.empty()?(english_?L"No game selected.":L"Kein Spiel ausgewählt."):(english_?resolutionHintEn:resolutionHintDe));RECT client{};GetClientRect(parent_,&client);layout(client.right,client.bottom);}
 }
 std::vector<std::wstring> View::selectedGameResolutions()const{std::vector<std::wstring> result;for(size_t i=0;i<resolutionRows_.size();++i)if(resolutionRows_[i].selectable&&SendMessageW(resolutionChecks_[i],BM_GETCHECK,0,0)==BST_CHECKED)result.push_back(resolutionRows_[i].id);return result;}
 bool View::canSelectGameResolution(const std::wstring& game)const{
@@ -670,7 +677,7 @@ bool View::canSelectGameResolution(const std::wstring& game)const{
 void View::updateColorLabels(){
  setText(colorHeading_,english_?L"Game Custom Colors":L"Benutzerdefinierte Spielfarben");
  setText(colorRequirement_,english_?colorRequirementEn:colorRequirementDe);
- setText(colorEmptyHint_,english_?L"No installed games found.":L"Keine installierten Spiele gefunden.");
+ setText(colorEmptyHint_,english_?L"No game selected.":L"Kein Spiel ausgewählt.");
  const auto names=english_?colorNamesEn:colorNamesDe;
  for(size_t i=0;i<colorInputs_.size();++i){
   const auto* label=nvidiaColors_&&i==4?L"Digital Vibrance":names[i];
@@ -703,6 +710,7 @@ void View::updateColorAvailability(){
  }
 }
 void View::updateAudioLabels(){
+ setText(audioHeading_,english_?L"Game Custom Audio":L"Benutzerdefinierte Spielaudioausgabe");
  using gameaudio::OutputSource;
  auto value=originalAudio_.name;
  const wchar_t* status=nullptr;
@@ -724,7 +732,7 @@ void View::updateAudioLabels(){
  if(value.empty())value=english_?L"Output unavailable":L"Ausgang nicht verfügbar";
  setText(audioValue_,value.c_str());
  setText(audioStatus_,status);
- setText(audioHint_,english_?audioHintEn:audioHintDe);
+ setText(audioExpand_,english_?L"Choose audio output for gaming:":L"Audioausgang fürs Spielen wählen:");
  setText(audioButtons_.front(),english_?L"Keep Windows Default":L"Windows-Standard beibehalten");
  if(audioUnavailable_)setText(audioButtons_.back(),
   english_?L"Saved output unavailable":L"Gespeicherter Ausgang nicht verfügbar");
@@ -743,13 +751,15 @@ void View::setAudioOutputs(const std::vector<gameaudio::Endpoint>& endpoints,con
    [](const auto& a,const auto& b){return a.id==b.id&&a.name==b.name;});
  if(rebuild){
   if(!audioHeading_){
-   audioHeading_=make(L"STATIC",L"Audio",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
+   audioHeading_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
    SendMessageW(audioHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);
    audioValue_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
    SendMessageW(audioValue_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);
    audioStatus_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
-   audioHint_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
+   audioExpand_=make(L"BUTTON",L"",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,AudioExpand,displayPane_.window);
+   if(hover_)hover_->attachAction(audioExpand_);
   }
+  if(isAudioControl(GetFocus()))SetFocus(audioExpand_);
   for(HWND button:audioButtons_)DestroyWindow(button);
   if(audioGroupEnd_)DestroyWindow(audioGroupEnd_);
   audioButtons_.clear();
@@ -761,19 +771,14 @@ void View::setAudioOutputs(const std::vector<gameaudio::Endpoint>& endpoints,con
    const auto* label=i?audioOutputs_[i-1].name.c_str():L"";
    const DWORD style=BS_AUTORADIOBUTTON|(i==0?WS_GROUP|WS_TABSTOP:0);
    const HWND button=make(L"BUTTON",label,style,AudioFirst+static_cast<int>(i),displayPane_.window);
-   checkboxstyle::attach(button);
+   checkboxstyle::attach(button,customCardFill);
    audioButtons_.push_back(button);
   }
   audioGroupEnd_=make(L"STATIC",L"",WS_GROUP,0,displayPane_.window);
   ShowWindow(audioGroupEnd_,SW_HIDE);
   setAudioEditingEnabled(audioEditingEnabled_);
  }
- if(rebuild||originalChanged){
-  updateAudioLabels();
-  RECT client{};
-  GetClientRect(parent_,&client);
-  layout(client.right,client.bottom);
- }
+ if(rebuild||originalChanged)updateAudioLabels();
  for(size_t i=0;i<audioButtons_.size();++i){
   const bool checked=i?audioOutputs_[i-1].id==selected:selected.empty();
   if((SendMessageW(audioButtons_[i],BM_GETCHECK,0,0)==BST_CHECKED)!=checked)
@@ -781,6 +786,24 @@ void View::setAudioOutputs(const std::vector<gameaudio::Endpoint>& endpoints,con
  }
  if(unavailable)
   SetWindowLongPtrW(audioButtons_.front(),GWL_STYLE,GetWindowLongPtrW(audioButtons_.front(),GWL_STYLE)|WS_TABSTOP);
+ if(rebuild||originalChanged){
+  RECT client{};
+  GetClientRect(parent_,&client);
+  layout(client.right,client.bottom);
+ }
+}
+
+bool View::toggleAudioOutputs(HWND control){
+ if(!control||control!=audioExpand_)return false;
+ if(!audioEditingEnabled_)return true;
+ if(audioOpen_&&isAudioControl(GetFocus()))SetFocus(audioExpand_);
+ audioOpen_=!audioOpen_;
+ InvalidateRect(audioExpand_,nullptr,FALSE);
+ RECT client{};
+ GetClientRect(parent_,&client);
+ layout(client.right,client.bottom);
+ revealFocusedControl();
+ return true;
 }
 
 bool View::isAudioControl(HWND control) const{
@@ -788,7 +811,7 @@ bool View::isAudioControl(HWND control) const{
 }
 
 bool View::selectAudioControl(HWND control){
- if(!isAudioControl(control)||!IsWindowEnabled(control))return false;
+ if(!audioOpen_||!isAudioControl(control)||!IsWindowEnabled(control))return false;
  // Windows may leave a disabled radio checked when another button is clicked.
  for(HWND button:audioButtons_){
   const auto checked=button==control?BST_CHECKED:BST_UNCHECKED;
@@ -818,6 +841,7 @@ void View::setLaunchInProgress(bool running){
 
 void View::setAudioEditingEnabled(bool enabled){
  audioEditingEnabled_=enabled;
+ if(audioExpand_)EnableWindow(audioExpand_,enabled);
  for(size_t i=0;i<audioButtons_.size();++i)
   EnableWindow(audioButtons_[i],enabled&&(!audioUnavailable_||i+1<audioButtons_.size()));
 }
@@ -986,7 +1010,7 @@ bool View::handleColorScroll(HWND control){
  }
  return true;
 }
-void View::setResolution(const std::wstring& g,const std::wstring& o,bool saved){gameValue_=g; originalValue_=o; originalSaved_=saved; setText(game_,english_?L"Game Resolutions":L"Spielauflösungen");setText(original_,english_?L"Main Display · Original Resolution":L"Hauptmonitor · Ursprüngliche Auflösung");setText(gameNumber_,g.c_str());if(setText(originalNumber_,o.c_str()))InvalidateRect(displayAdapter_,nullptr,FALSE);setText(gameHint_,!resolutionRows_.empty()?(english_?resolutionHintEn:resolutionHintDe):(english_?L"No installed games found.":L"Keine installierten Spiele gefunden."));setText(originalHint_,saved?(english_?L"Saved Windows mode before switching.":L"Gesicherter Windows-Modus vor dem Wechsel."):(english_?L"Current mode. No previous mode saved.":L"Aktueller Modus. Keine Sicherung vorhanden."));}
+void View::setResolution(const std::wstring& g,const std::wstring& o,bool saved){gameValue_=g; originalValue_=o; originalSaved_=saved; setText(game_,english_?L"Game Custom Resolution":L"Benutzerdefinierte Spielauflösung");setText(original_,english_?L"Main Display · Original Resolution":L"Hauptmonitor · Ursprüngliche Auflösung");setText(gameNumber_,g.c_str());if(setText(originalNumber_,o.c_str()))InvalidateRect(displayAdapter_,nullptr,FALSE);setText(gameHint_,!resolutionRows_.empty()?(english_?resolutionHintEn:resolutionHintDe):(english_?L"No game selected.":L"Kein Spiel ausgewählt."));setText(originalHint_,saved?(english_?L"Saved Windows mode before switching.":L"Gesicherter Windows-Modus vor dem Wechsel."):(english_?L"Current mode. No previous mode saved.":L"Aktueller Modus. Keine Sicherung vorhanden."));}
 void View::log(const std::wstring& line,logview::Kind kind){if(!log_)return;if(richLog_){logview::append(log_,line,kind);return;}int n=GetWindowTextLengthW(log_);SendMessageW(log_,EM_SETSEL,n,n);std::wstring s=line+L"\r\n";SendMessageW(log_,EM_REPLACESEL,FALSE,reinterpret_cast<LPARAM>(s.c_str()));}
 void View::logHeading(const std::wstring& line){log(line,logview::Kind::Heading);}
 void View::clearLog(){if(log_){SetWindowTextW(log_,L"");if(!richLog_)log(english_?L"Colored log unavailable.":L"Farbiges Protokoll nicht verfügbar.");}}
@@ -1052,9 +1076,9 @@ void View::setLanguage(bool en){
   tip(language_,en?L"Change language":L"Sprache wechseln");
   tip(missingToggle_,en?L"Not found; it may still be installed":L"Nicht gefunden; kann installiert sein");
  }
- const wchar_t* de[]={L"Spiel & Plattform",L"FACEIT",L"Sprachchat",L"Sprachchat - Alternativen",L"Desktop-Werkzeuge"};
- const wchar_t* english[]={L"Game & Platform",L"FACEIT",L"Voice Chat",L"Voice Chat - Alternatives",L"Desktop Tools"};
- for(int i=0;i<5;++i)setText(groups_[i],en?english[i]:de[i]);
+ const wchar_t* de[]={L"Spiele",L"Plattformen",L"FACEIT",L"Sprachchat",L"Sprachchat - Alternativen",L"Desktop-Werkzeuge"};
+ const wchar_t* english[]={L"Games",L"Platforms",L"FACEIT",L"Voice Chat",L"Voice Chat - Alternatives",L"Desktop Tools"};
+ for(size_t i=0;i<std::size(groups_);++i)setText(groups_[i],en?english[i]:de[i]);
  setText(apply_,en?L"Apply game resolution to main display":L"Spielauflösung auf Hauptmonitor übernehmen");
  setResolution(gameValue_,originalValue_,originalSaved_);
  setText(scan_,en?L"Detect installed apps":L"Installierte Programme suchen");
@@ -1065,7 +1089,7 @@ void View::setLanguage(bool en){
  setText(shortcut_,en?L"Desktop shortcut":L"Desktoplink");
  setText(restore_,en?L"Restore Original Settings":L"Originaleinstellungen wiederherstellen");
  setText(cancel_,en?L"Cancel launch":L"Start abbrechen");
- if(initial||appLabelsChanged||!resolutionRows_.empty()){
+ if(initial||appLabelsChanged||!resolutionRows_.empty()||audioExpand_){
   RECT client{};
   GetClientRect(parent_,&client);
   layout(client.right,client.bottom);
@@ -1077,7 +1101,8 @@ HBRUSH View::controlColor(HDC dc,HWND control)const{
   static HBRUSH input=CreateSolidBrush(RGB(17,19,22));
   SetBkColor(dc,RGB(17,19,22));SetTextColor(dc,RGB(235,237,240));return input;
  }
- bool game=control==game_||control==gameNumber_||control==gameHint_||std::find(resolutionLabels_.begin(),resolutionLabels_.end(),control)!=resolutionLabels_.end()||std::find(resolutionValues_.begin(),resolutionValues_.end(),control)!=resolutionValues_.end();bool heading=control==audioHeading_||control==colorHeading_||control==displayHeading_||control==appsTitle_||control==logTitle_||control==game_||control==original_||control==profileLabel_;bool group=std::find(std::begin(groups_),std::end(groups_),control)!=std::end(groups_);SetTextColor(dc,(control==gameNumber_||control==statusLabel_||heading)?RGB(255,159,69):group?RGB(255,190,125):RGB(235,237,240));bool header=control==title_||control==version_;SetBkColor(dc,header?RGB(17,19,22):game?RGB(35,34,32):RGB(30,33,38));static HBRUSH brush=CreateSolidBrush(RGB(30,33,38)),gameBrush=CreateSolidBrush(RGB(35,34,32)),headerBrush=CreateSolidBrush(RGB(17,19,22));return header?headerBrush:game?gameBrush:brush;}
+ const bool highlighted=control==audioHeading_||control==audioValue_||control==audioStatus_||control==audioExpand_
+  ||control==game_||control==gameNumber_||control==gameHint_||std::find(resolutionLabels_.begin(),resolutionLabels_.end(),control)!=resolutionLabels_.end()||std::find(resolutionValues_.begin(),resolutionValues_.end(),control)!=resolutionValues_.end();bool heading=control==audioHeading_||control==colorHeading_||control==displayHeading_||control==appsTitle_||control==logTitle_||control==game_||control==original_||control==profileLabel_;bool group=std::find(std::begin(groups_),std::end(groups_),control)!=std::end(groups_);SetTextColor(dc,(control==gameNumber_||control==statusLabel_||heading)?RGB(255,159,69):group?RGB(255,190,125):RGB(235,237,240));bool header=control==title_||control==version_;SetBkColor(dc,header?RGB(17,19,22):highlighted?customCardFill:colorPanel);static HBRUSH brush=CreateSolidBrush(colorPanel),highlightedBrush=CreateSolidBrush(customCardFill),headerBrush=CreateSolidBrush(RGB(17,19,22));return header?headerBrush:highlighted?highlightedBrush:brush;}
 bool View::drawButton(const DRAWITEMSTRUCT& item)const{
  if(item.CtlType==ODT_STATIC&&item.hwndItem==displayAdapter_){
   const auto dc=item.hDC;
@@ -1142,21 +1167,22 @@ bool View::drawButton(const DRAWITEMSTRUCT& item)const{
   const size_t index=item.CtlID-(resolution?ResolutionIconFirst:AppIconFirst);
   if(index>=icons.size() || icons[index]!=item.hwndItem)return false;
   static HBRUSH appBackground=CreateSolidBrush(RGB(30,33,38));
-  static HBRUSH resolutionBackground=CreateSolidBrush(RGB(35,34,32));
+  static HBRUSH resolutionBackground=CreateSolidBrush(customCardFill);
   FillRect(item.hDC,&item.rcItem,resolution?resolutionBackground:appBackground);
   const auto icon=resolution?uiicons::CategoryIcon::Game:appDefinitions_[index].icon;
   uiicons::drawCategory(item.hDC,item.rcItem,dpi_,icon,IsWindowEnabled(checks[index])!=FALSE);
   return true;
  }
- if(item.CtlType==ODT_BUTTON && item.CtlID>=ColorExpandFirst && item.CtlID<ColorSliderFirst){
-  const size_t index=item.CtlID-ColorExpandFirst;
-  if(index>=colorExpand_.size() || colorExpand_[index]!=item.hwndItem)return false;
+ const bool audioChoice=item.CtlID==AudioExpand&&item.hwndItem==audioExpand_;
+ if(item.CtlType==ODT_BUTTON && (audioChoice||(item.CtlID>=ColorExpandFirst && item.CtlID<ColorSliderFirst))){
+  const size_t index=audioChoice?0:item.CtlID-ColorExpandFirst;
+  if(!audioChoice&&(index>=colorExpand_.size()||colorExpand_[index]!=item.hwndItem))return false;
   const bool enabled=IsWindowEnabled(item.hwndItem)!=FALSE;
   const bool hot=enabled&&hover_&&hover_->actionHovered(item.hwndItem);
-  const bool open=static_cast<int>(index)==colorOpen_;
+  const bool open=audioChoice?audioOpen_:static_cast<int>(index)==colorOpen_;
   const auto ink=enabled?RGB(235,237,240):RGB(165,175,185);
   const RECT bounds=item.rcItem;
-  HBRUSH fill=CreateSolidBrush(hot?RGB(39,44,52):colorPanel);
+  HBRUSH fill=CreateSolidBrush(hot?RGB(39,44,52):audioChoice?customCardFill:colorPanel);
   FillRect(item.hDC,&bounds,fill);DeleteObject(fill);
   RECT arrow=bounds;
   arrow.left=arrow.right-MulDiv(20,dpi_,96);
@@ -1165,9 +1191,9 @@ bool View::drawButton(const DRAWITEMSTRUCT& item)const{
   RECT icon=bounds;
   icon.left+=MulDiv(3,dpi_,96);
   icon.right=icon.left+MulDiv(16,dpi_,96);
-  uiicons::drawCategory(item.hDC,icon,dpi_,uiicons::CategoryIcon::Game,enabled);
+  if(!audioChoice)uiicons::drawCategory(item.hDC,icon,dpi_,uiicons::CategoryIcon::Game,enabled);
   RECT label=bounds;
-  label.left+=MulDiv(25,dpi_,96);
+  label.left+=MulDiv(audioChoice?4:25,dpi_,96);
   label.right=enabled?arrow.left:bounds.right;
   wchar_t text[256]{};
   GetWindowTextW(item.hwndItem,text,256);

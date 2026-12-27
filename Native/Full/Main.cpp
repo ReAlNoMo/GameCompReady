@@ -391,6 +391,27 @@ uiicons::CategoryIcon appCategoryIcon(const programs::App& app) {
         app.id==L"TS3" || app.id==L"TS6") return CategoryIcon::VoiceChat;
     return CategoryIcon::Platform;
 }
+gui::AppGroup appGroup(const programs::App& app,uiicons::CategoryIcon icon){
+    using gui::AppGroup;
+    using uiicons::CategoryIcon;
+    switch(icon){
+    case CategoryIcon::Game: return AppGroup::Games;
+    case CategoryIcon::DesktopTool: return AppGroup::Desktop;
+    case CategoryIcon::VoiceChat:
+        return app.id==L"Dorion"||app.id==L"Vesktop"?AppGroup::VoiceAlternatives:AppGroup::Voice;
+    default: return app.id==L"Faceit"||app.id==L"AntiCheat"?AppGroup::Faceit:AppGroup::Platforms;
+    }
+}
+
+const programs::App* selectedProfileGame(const profiles::Profile& profile){
+    const auto selected=std::find_if(apps.begin(),apps.end(),[&](const programs::App& app){
+        if(!programs::isGame(app)||std::find(profile.apps.begin(),profile.apps.end(),app.id)==profile.apps.end())
+            return false;
+        return programs::running(app)||(!app.path.empty()&&programs::launchSupported(app));
+    });
+    return selected==apps.end()?nullptr:&*selected;
+}
+
 struct GameModeStatus { std::optional<launcher::VideoMode> mode; bool safe=false; std::wstring state; };
 GameModeStatus detectGameMode(const std::wstring& id) {
     if(id==L"CS2") { auto steam=std::find_if(apps.begin(),apps.end(),[](const programs::App& item){return item.id==L"Steam";});
@@ -399,19 +420,18 @@ GameModeStatus detectGameMode(const std::wstring& id) {
     auto result=gameresolution::detect(id);if(result.status!=gameresolution::Status::Found){std::wstring state=result.status==gameresolution::Status::Ambiguous?L"Ambiguous":result.status==gameresolution::Status::Unsupported?L"Unsupported":L"NotFound";return {{},false,state};}
     std::optional<double> hz;if(result.hertz>1)hz=result.hertz;return {launcher::VideoMode{result.width,result.height,hz},result.safeForDisplaySwitch,L""};
 }
-void refreshColors(const profiles::Profile& profile){
+void refreshColors(const profiles::Profile& profile,const programs::App* game){
     amdgamecolors::Values current{};
     amdgamecolors::Limits limits{};
-    colorVendor=gamecolors::detect(current,limits);
+    colorVendor=game?gamecolors::detect(current,limits):gamecolors::Vendor::None;
     const bool supported=colorVendor!=gamecolors::Vendor::None;
     const auto& savedColors=colorVendor==gamecolors::Vendor::NVIDIA?profile.nvidiaGameColors:profile.gameColors;
     std::vector<gui::ColorRow> colors;
-    for(const auto& app:apps)if(programs::isGame(app)&&(!app.path.empty()||programs::running(app))){
-        const auto saved=savedColors.find(app.id);
+    if(game){
+        const auto saved=savedColors.find(game->id);
         const bool present=saved!=savedColors.end();
-        colors.push_back({app.id,app.name,present&&saved->second.enabled,supported,present?saved->second.values:current});
+        colors.push_back({game->id,game->name,present&&saved->second.enabled,supported,present?saved->second.values:current});
     }
-    std::sort(colors.begin(),colors.end(),[](const auto& a,const auto& b){return _wcsicmp(a.name.c_str(),b.name.c_str())<0;});
     view.setGameColors(colors,limits,colorVendor==gamecolors::Vendor::NVIDIA);
 }
 void refreshResolutionView(const profiles::Profile& profile){
@@ -430,7 +450,9 @@ void refreshResolutionView(const profiles::Profile& profile){
     if (mode.dmPelsWidth && mode.dmPelsHeight)
         original = std::to_wstring(mode.dmPelsWidth) + L" × " + std::to_wstring(mode.dmPelsHeight) + L" · " + std::to_wstring(mode.dmDisplayFrequency) + L" Hz";
     std::vector<gui::ResolutionRow> modes;
-    for(const auto& app:apps) if(programs::isGame(app) && (!app.path.empty() || programs::running(app))) {
+    const auto* selected=selectedProfileGame(profile);
+    if(selected){
+        const auto& app=*selected;
         const auto detected=detectGameMode(app.id);
         const bool english=settings.language==L"en";
         std::wstring name=app.name,value;
@@ -455,10 +477,9 @@ void refreshResolutionView(const profiles::Profile& profile){
         }
         modes.push_back({app.id,name,value,profiles::resolutionEnabled(profile,app.id)&&canApply,canApply});
     }
-    std::sort(modes.begin(),modes.end(),[](const gui::ResolutionRow& a,const gui::ResolutionRow& b){return _wcsicmp(a.name.c_str(),b.name.c_str())<0;});
     view.setGameResolutions(modes);
     view.setResolution(L"", original, originalSaved);
-    refreshColors(profile);
+    refreshColors(profile,selected);
 }
 void captureProfileOptions(profiles::Profile& profile){
     profile.audioOutput=view.selectedAudioOutput();
@@ -504,8 +525,8 @@ void refreshView() {
     const auto* profile = visibleProfile();
     if (!profile) return;
     selectActiveProfileInView();
-    std::wstring selectedGame;
-    for(const auto& app:apps) if(programs::isGame(app) && std::find(profile->apps.begin(),profile->apps.end(),app.id)!=profile->apps.end() && (!app.path.empty()||programs::running(app)) && (programs::running(app)||programs::launchSupported(app))){selectedGame=app.id;break;}
+    const auto* gameForProfile=selectedProfileGame(*profile);
+    const std::wstring selectedGame=gameForProfile?gameForProfile->id:L"";
     std::vector<std::wstring> required;
     for (const auto& app : apps) if (std::find(profile->apps.begin(), profile->apps.end(), app.id) != profile->apps.end() && (!programs::isGame(app) || app.id==selectedGame))
         for (const auto& id : programs::dependencyIds(app)) if (std::find(required.begin(),required.end(),id)==required.end()) required.push_back(id);
@@ -517,7 +538,9 @@ void refreshView() {
         const bool needed=std::find(required.begin(),required.end(),app.id)!=required.end();
         const bool startable=!game || app.path.empty() || programs::running(app) || programs::launchSupported(app);
         const bool selectable=!needed&&(!game||selectedGame.empty()||app.id==selectedGame);
-        items.push_back({app.name, !app.path.empty() || programs::running(app), selected, appCategoryIcon(app), dependency, startable, selectable});
+        const auto icon=appCategoryIcon(app);
+        items.push_back({app.name, !app.path.empty() || programs::running(app), selected, icon, dependency,
+                         startable, selectable, appGroup(app,icon)});
     }
     view.setApps(items);
     view.setApplyResolution(profile->applyResolution);
@@ -1110,6 +1133,8 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         }
         break;
     case WM_COMMAND:
+        if(LOWORD(wParam)==gui::AudioExpand&&HIWORD(wParam)==BN_CLICKED
+           &&view.toggleAudioOutputs(reinterpret_cast<HWND>(lParam)))return 0;
         if(lParam&&LOWORD(wParam)>=gui::AudioFirst&&HIWORD(wParam)==BN_CLICKED
            &&view.selectAudioControl(reinterpret_cast<HWND>(lParam))){
             if(!runInProgress&&!scanInProgress)recordProfileEdit();
@@ -1322,8 +1347,13 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
                 if(apps[i].id==L"Steam"||apps[i].id==L"Riot"||apps[i].id==L"Ubisoft") {bool needed=std::find(required.begin(),required.end(),apps[i].id)!=required.end();view.setAppState(i,needed||checked,!needed&&available);}
                 else if(programs::isGame(apps[i])) {bool chosen=apps[i].id==selectedGame;view.setAppState(i,checked&&chosen,available&&(selectedGame.empty()||chosen));}
             }
+            view.commitColorEdit();
             recordProfileEdit(true);
-            view.refreshAppRow(static_cast<size_t>(LOWORD(wParam)-gui::AppFirst));
+            const auto clicked=static_cast<size_t>(LOWORD(wParam)-gui::AppFirst);
+            view.refreshAppRow(clicked);
+            if(programs::isGame(apps[clicked])){
+                if(const auto* profile=visibleProfile())refreshResolutionView(*profile);
+            }
             return 0;
         }
         if (LOWORD(wParam) == gui::Run) {
