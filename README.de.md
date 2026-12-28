@@ -1,9 +1,5 @@
 <h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Assets/Heading-Dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="Assets/Heading-Light.png">
-    <img alt="GameCompReady" src="Assets/Heading-Light.png" width="270">
-  </picture>
+  <img src="Assets/GameCompReady-Heading.png" alt="GameCompReady" width="309" height="68">
 </h1>
 
 **Ein Windows-Launcher für Competitive Gaming mit Fokus auf FACEIT und kompetitive Spiele.**
@@ -104,3 +100,5 @@ Für vermutete Sicherheitslücken findest du den vertraulichen Meldeweg in der [
 ## Entwicklung und KI-Unterstützung
 
 ReAlNoMo betreut GameCompReady und entscheidet über Veröffentlichungen. OpenAI Codex übernimmt einen wesentlichen Teil der Programmierarbeit und unterstützt bei der Dokumentation und den automatisierten Tests.
+
+GameCompReady wird unter der [MIT-Lizenz](LICENSE) veröffentlicht.
