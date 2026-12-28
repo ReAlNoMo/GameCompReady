@@ -1,5 +1,5 @@
 <h1>
-  <img src="Assets/GameCompReady-Heading.png" alt="GameCompReady" width="309" height="68">
+  <img src="Assets/GameCompReady-Heading.png" alt="GameCompReady" width="100%">
 </h1>
 
 **Ein Windows-Launcher für Competitive Gaming mit Fokus auf FACEIT und kompetitive Spiele.**
