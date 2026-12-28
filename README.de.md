@@ -38,15 +38,13 @@ Die aktuellen Builds sind unsigniert. Die Codesignierung ist für eine spätere 
 
 ## 🖼️ Oberfläche und Startprotokoll
 
-Die Screenshots zeigen eine frühere Version der Oberfläche.
-
 **GameCompReady vor einer Spielsitzung.** Das FACEIT-Profil bündelt Spiel, Sprachchat, Windows-Werkzeuge und die optionale Spielauflösung.
 
 <img src="Assets/Screenshots/gamecompready-interface.png" width="560" alt="GameCompReady-Hauptfenster mit ausgewähltem FACEIT-Profil, Programmen und Spielauflösung">
 
-**Ein erfolgreicher Start mit FACEIT.** Das Startprotokoll zeigt, dass Anti-Cheat bereit war, die Anzeige vorbereitet wurde und CS2 gestartet ist. Es zeigt auch, welche Programme bereits liefen.
+**Ein erfolgreicher Start mit FACEIT.** Das vollständige Protokoll zeigt die Bereitschaft von FACEIT Anti-Cheat, die Anpassung von Anzeige und Farben, den CS2-Start und die Prioritätsprüfungen. Die letzten Einträge zeigen, dass Windows-Audio und Spielfarben zurückgesetzt wurden.
 
-<img src="Assets/Screenshots/gamecompready-faceit-launch-log.png" width="560" alt="GameCompReady-Startprotokoll mit bereitem FACEIT Anti-Cheat, vorbereitetem Anzeigemodus und CS2-Start ohne Hinweise">
+<img src="Assets/Screenshots/gamecompready-faceit-launch-log.png" width="560" alt="Vollständiges GameCompReady-Protokoll mit erfolgreichem FACEIT- und CS2-Start, Prioritätsprüfungen und Wiederherstellung">
 
 ## 🎮 Was in dein Profil passt
 

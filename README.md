@@ -38,15 +38,13 @@ The current builds are unsigned. Code signing is planned for a later release. Op
 
 ## 🖼️ Interface and launch log
 
-These screenshots show an earlier version of the interface.
-
 **GameCompReady before a session.** The FACEIT profile groups the game, voice chat, Windows tools and optional display mode.
 
 <img src="Assets/Screenshots/gamecompready-interface.png" width="560" alt="GameCompReady main window showing the FACEIT profile with selected applications and game resolution">
 
-**A completed FACEIT launch.** The launch log shows that Anti-Cheat was ready, the display mode was prepared and CS2 started. It also shows which apps were already running.
+**A completed FACEIT launch.** The full log shows FACEIT Anti-Cheat readiness, the display and color changes, the CS2 start and the priority checks. The final entries show that Windows audio and game colors were restored.
 
-<img src="Assets/Screenshots/gamecompready-faceit-launch-log.png" width="560" alt="GameCompReady launch log showing FACEIT Anti-Cheat ready, the display mode prepared and CS2 started with zero notices">
+<img src="Assets/Screenshots/gamecompready-faceit-launch-log.png" width="560" alt="Full GameCompReady log showing a successful FACEIT and CS2 launch, priority checks and the settings reset">
 
 ## 🎮 What you can put in a profile
 
