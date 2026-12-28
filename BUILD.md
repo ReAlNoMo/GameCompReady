@@ -13,7 +13,13 @@ $out = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) 
 
 The build produces `GameCompReady.exe` and `GameCompReady-Updater.exe` in the output folder. Copy both user guides (files Guide.md and Anleitung.md in Native/Full) and `LICENSE` (as `LICENSE.txt`) alongside them for a distributable package. The [user guide](Native/Full/Guide.md) covers display recovery and edition limits. The [UI style guide](STYLEGUIDE.md) covers interface changes and verification.
 
+### Unsigned manual releases
+
+For an approved unsigned release, publish the complete ZIP with its SHA-256 checksum in the release notes. State that both executables are unsigned. The [English guide](Native/Full/Guide.md#start-a-session) and [German guide](Native/Full/Anleitung.md#spielsitzung-starten) explain the SmartScreen prompt. Use the complete package for manual installation. In-app updates require the signed release process.
+
 ### Prepare a signed release
+
+Code signing is planned for a later release. The steps below apply to signed releases and their update assets.
 
 1. Set the Windows file version in [`VersionInfo.h`](Native/Full/VersionInfo.h) to `X.Y.Z.0` and the product version to `X.Y.Z`. Use the exact stable release tag `vX.Y.Z`.
 2. Build to a fresh public output folder. The build uses the built-in GameCompReady category symbols and excludes third-party game artwork. Supply `-UpdatePublisherSha256` with the 64 hexadecimal digits of the SHA-256 hash of the public signer's DER certificate. For an exported DER `.cer` file, use `Get-FileHash -Algorithm SHA256 <certificate.cer>`. The build puts the same certificate hash in the launcher and updater. Keep the signing private key and any private-key export out of the repository and release files.
@@ -28,7 +34,7 @@ The signed update path has been tested locally with a temporary test certificate
 
 ## Issue notifications
 
-For notifications, select **Watch → Custom → Issues** in the repository and choose where GitHub delivers them. [GitHub notification settings guide](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
+Use the issue form for regular bugs and follow the [security policy](SECURITY.md) for suspected vulnerabilities. For notifications, select **Watch → Custom → Issues** in the repository and choose where GitHub delivers them. [GitHub notification settings guide](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications)
 
 ## License and acknowledgements
 

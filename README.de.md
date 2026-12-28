@@ -22,7 +22,7 @@ Wenn du am selben PC arbeitest und spielst, brauchst du die Programme für deine
 
 ## 🚀 Erste Schritte
 
-1. **GameCompReady öffnen.** Lade das ZIP von [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) herunter, sobald ein Release verfügbar ist. Entpacke das vollständige Archiv und öffne `GameCompReady.exe` unter 64-Bit-Windows. Installiere Spiele und zugehörige Clients separat.
+1. **GameCompReady öffnen.** Lade das ZIP von [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) herunter. Entpacke das vollständige Archiv und öffne `GameCompReady.exe` unter 64-Bit-Windows. Installiere Spiele und zugehörige Clients separat.
 2. **Ein Profil speichern.** Wähle unter **Spiele** ein Spiel sowie den Sprachchat und die Werkzeuge für die Sitzung. Die Kästen **Benutzerdefinierte Spielauflösung** und **Benutzerdefinierte Spielfarben** zeigen das ausgewählte Spiel. GameCompReady wählt bei Bedarf die zugehörige Spieleplattform mit aus. Speichere das Profil für deine nächsten Sitzungen.
 3. **Die Spielsitzung starten.** Wähle dein Profil und klicke auf **RUN**. Nimm für eine FACEIT-Sitzung **FACEIT** und **FACEIT Anti-Cheat** ins Profil auf. Melde dich bei Bedarf im Anti-Cheat an. Im **Startprotokoll** siehst du, was bereits läuft und wo deine Hilfe gefragt ist. Mit **Start abbrechen** stoppst du die übrigen Schritte. GameCompReady versucht, die betroffenen Einstellungen wiederherzustellen.
 
@@ -34,7 +34,7 @@ Unter **Einstellungen → Profile** erstellst du mit **Alle Profile exportieren*
 
 ### 🛡️ Erster Start unter Windows
 
-Die Codesignierung ist in Arbeit. Wenn dein ZIP vom offiziellen Projekt stammt und SmartScreen lediglich vor einer unbekannten App warnt, klicke auf **Weitere Informationen → Trotzdem ausführen**, sofern Windows die Option anbietet. Brich ab, wenn Windows Schadsoftware meldet oder dein Gerät den Start blockiert. [Microsoft-Anleitung zu SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
+Die aktuellen Builds sind unsigniert. Die Codesignierung ist für eine spätere Version geplant. Öffne nur ein vollständiges ZIP aus einer offiziellen Projektquelle oder direkt vom Maintainer. Warnt Microsoft Defender SmartScreen bei dieser geprüften Datei vor einer unbekannten App, wähle **Weitere Informationen → Trotzdem ausführen**, sofern Windows die Option anbietet. Brich ab, wenn Windows Schadsoftware meldet oder eine Geräterichtlinie den Start blockiert. [Microsoft-Anleitung zu SmartScreen](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
 ## 🖼️ Oberfläche und Startprotokoll
 
@@ -93,3 +93,9 @@ Sobald ein neues ZIP verfügbar ist, beende GameCompReady und entpacke das volls
 ## 🐛 Hilfe und Fehlermeldungen
 
 Unter **Einstellungen → Diagnose → Fehler melden** öffnet sich das Meldeformular im Browser. Gib deine Version und die Schritte zum Nachstellen an. Füge nur die relevanten, geprüften Zeilen aus dem Startprotokoll ein. [Anleitung](Native/Full/Anleitung.md)
+
+Für vermutete Sicherheitslücken findest du den vertraulichen Meldeweg in der [Sicherheitsrichtlinie](SECURITY.md#deutsch).
+
+## Entwicklung und KI-Unterstützung
+
+ReAlNoMo betreut GameCompReady und entscheidet über Veröffentlichungen. OpenAI Codex übernimmt einen wesentlichen Teil der Programmierarbeit und unterstützt bei der Dokumentation und den automatisierten Tests.

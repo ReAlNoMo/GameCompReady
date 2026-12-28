@@ -6,6 +6,8 @@
 namespace modal {
 constexpr DWORD frameStyle=WS_CAPTION|WS_SYSMENU|WS_CLIPCHILDREN;
 constexpr DWORD extendedStyle=WS_EX_DLGMODALFRAME|WS_EX_CONTROLPARENT;
+constexpr COLORREF windowBackground=RGB(23,26,30),cardBackground=RGB(30,33,38);
+constexpr COLORREF cardBorder=RGB(65,72,82),sectionAccent=RGB(255,159,69);
 
 struct Placement { RECT bounds; DWORD style; };
 
@@ -40,6 +42,10 @@ public:
  void add(HWND child,int x,int y,int width,int height){
   controls_.push_back({child,x,y,width,height});
   laidOut_=false;
+ }
+
+ RECT viewportRect(RECT rect) const {
+  return {pixels(rect.left)-x_,pixels(rect.top)-y_,pixels(rect.right)-x_,pixels(rect.bottom)-y_};
  }
 
  void update(HWND window,UINT dpi){

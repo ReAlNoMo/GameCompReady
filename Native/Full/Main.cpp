@@ -247,16 +247,30 @@ gamecolors::RestoreResult restoreGameColors(){
 bool applyGameColors(){
     const auto result=gamecolors::apply(colorSnapshotPath(),*runningColors,runningColorVendor);
     using Result=gamecolors::ApplyResult;
-    if(result==Result::Applied){
-        newColorsApplied=true;
+    if(result==Result::Applied||result==Result::Unchanged){
+        newColorsApplied=result==Result::Applied;
         view.log(colorText(L"Spielfarben aktiv.",L"Game colors active."),logview::Kind::Success);
         return true;
     }
-    const auto message=result==Result::PendingRestore||result==Result::RollbackFailed
-        ?colorText(L"Stelle zuerst die vorherigen Spielfarben über Originaleinstellungen wiederherstellen wieder her.",
-                   L"Use Restore Original Settings to recover the previous colors first.")
-        :colorText(L"Spielfarben konnten nicht sicher angewendet werden. Der Grafiktreiber oder der Hauptmonitor war nicht erreichbar.",
-                   L"Game colors could not be applied safely. The graphics driver or the main display was unavailable.");
+    std::wstring message;
+    switch(result){
+    case Result::PendingRestore:
+        message=colorText(L"Die Farbsicherung passt nicht zur aktuellen Anzeige oder ihren Farbreglern. Stelle die Farben am ursprünglichen Monitor wieder her.",
+                          L"The color backup does not match the current display or its color controls. Restore the colors on the original monitor.");
+        break;
+    case Result::BackupFailure:
+        message=colorText(L"Die Farbsicherung konnte nicht gelesen oder geschrieben werden.",
+                          L"The color backup could not be read or written.");
+        break;
+    case Result::RollbackFailed:
+        message=colorText(L"Der Farbwechsel konnte nicht rückgängig gemacht werden. Die ursprüngliche Farbsicherung bleibt erhalten.",
+                          L"The color change could not be rolled back. The original color backup was retained.");
+        break;
+    default:
+        message=colorText(L"Spielfarben konnten nicht sicher angewendet werden. Prüfe den Grafiktreiber und den Hauptmonitor.",
+                          L"Game colors could not be applied safely. Check the graphics driver and main display.");
+        break;
+    }
     view.log(message,logview::Kind::Error);
     return false;
 }
@@ -1475,8 +1489,7 @@ LRESULT CALLBACK windowProcedure(HWND window, UINT message, WPARAM wParam, LPARA
         asyncui::complete(lParam, [](bool alreadyRunning) {
             if(launchCancel.load())return false;
             view.logHeading(settings.language == L"en" ? L"Display" : L"Anzeige");
-            if(alreadyRunning)return !runningResolution||prepareDisplayForGame(true);
-            if(runningResolution&&!prepareDisplayForGame(false))return false;
+            if(runningResolution&&!prepareDisplayForGame(alreadyRunning))return false;
             if(runningColors&&!applyGameColors()){
                 gameStartRejected=true;
                 return false;

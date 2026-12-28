@@ -22,7 +22,7 @@ If you work and play on the same PC, keep the match setup out of your workday. L
 
 ## 🚀 Getting started
 
-1. **Open GameCompReady.** Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows. Install your games and their clients separately.
+1. **Open GameCompReady.** Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases). Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows. Install your games and their clients separately.
 2. **Save a profile.** Select one game under **Games** and the voice chat and tools you want for that session. **Game Custom Resolution** and **Game Custom Colors** show the selected game. GameCompReady includes the required game platform where applicable. Save the profile so you can reuse it later.
 3. **Start your session.** Choose the profile and press **RUN**. For a FACEIT session, include **FACEIT** and **FACEIT Anti-Cheat**. If prompted, sign in to Anti-Cheat. The **Launch Log** shows what's already running and what needs your attention. Use **Cancel launch** to stop the remaining steps. GameCompReady attempts to restore affected settings.
 
@@ -34,7 +34,7 @@ In **Settings → Profiles**, use **Export all profiles** to create a JSON backu
 
 ### 🛡️ First launch on Windows
 
-Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
+The current builds are unsigned. Code signing is planned for a later release. Open only a complete ZIP from an official project download or one sent directly by the maintainer. If Microsoft Defender SmartScreen warns that this verified app is unrecognized, choose **More info → Run anyway** when Windows offers it. Stop if Windows reports malware or your device policy blocks the launch. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
 ## 🖼️ Interface and launch log
 
@@ -93,3 +93,9 @@ When a new ZIP is available, close GameCompReady and extract the complete ZIP to
 ## 🐛 Get help
 
 Open **Settings → Diagnostics → Report a bug** to start a report in your browser. Include your version, the steps to reproduce the problem and only the relevant, reviewed lines from the launch log. [User guide](Native/Full/Guide.md)
+
+For a suspected vulnerability, follow the private reporting instructions in the [security policy](SECURITY.md).
+
+## Development and AI assistance
+
+ReAlNoMo maintains GameCompReady and decides what to release. OpenAI Codex carries out a substantial part of the implementation and helps prepare the documentation and automated tests.

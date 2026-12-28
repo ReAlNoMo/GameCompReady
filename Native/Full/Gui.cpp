@@ -185,7 +185,7 @@ void View::layout(int w,int h){
  valueFont_=CreateFontW(-MulDiv(21,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  titleFont_=CreateFontW(-MulDiv(28,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  headingFont_=CreateFontW(-MulDiv(16,dpi,96),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");sectionFont_=CreateFontW(-MulDiv(14,dpi,96),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
- EnumChildWindows(parent_,[](HWND child,LPARAM value)->BOOL{SendMessageW(child,WM_SETFONT,static_cast<WPARAM>(value),TRUE);return TRUE;},reinterpret_cast<LPARAM>(font_));SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(displayAdapter_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND group:groups_)SendMessageW(group,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND h:{game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND label:labels_)SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(appFont_),TRUE);if(colorHeading_)SendMessageW(colorHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioHeading_)SendMessageW(audioHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioValue_)SendMessageW(audioValue_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);if(old)DeleteObject(old);if(oldApp)DeleteObject(oldApp);if(oldTitle)DeleteObject(oldTitle);if(oldValue)DeleteObject(oldValue);if(oldHeading)DeleteObject(oldHeading);if(oldSection)DeleteObject(oldSection);}
+ EnumChildWindows(parent_,[](HWND child,LPARAM value)->BOOL{SendMessageW(child,WM_SETFONT,static_cast<WPARAM>(value),TRUE);return TRUE;},reinterpret_cast<LPARAM>(font_));SendMessageW(title_,WM_SETFONT,reinterpret_cast<WPARAM>(titleFont_),TRUE);SendMessageW(gameNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(originalNumber_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);SendMessageW(displayAdapter_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND h:{appsTitle_,logTitle_,displayHeading_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);for(HWND group:groups_)SendMessageW(group,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND h:{game_,original_,profileLabel_})SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);for(HWND label:labels_)SendMessageW(label,WM_SETFONT,reinterpret_cast<WPARAM>(appFont_),TRUE);if(colorHeading_)SendMessageW(colorHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioHeading_)SendMessageW(audioHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);if(audioValue_)SendMessageW(audioValue_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);if(old)DeleteObject(old);if(oldApp)DeleteObject(oldApp);if(oldTitle)DeleteObject(oldTitle);if(oldValue)DeleteObject(oldValue);if(oldHeading)DeleteObject(oldHeading);if(oldSection)DeleteObject(oldSection);}
  w=MulDiv(w,96,dpi);
  h=MulDiv(h,96,dpi);
  constexpr int margin=geometry::windowMargin,gap=geometry::columnGap;
@@ -342,7 +342,7 @@ void View::layout(int w,int h){
  const int rightWidth=std::max(1,rw-16);
  const int resolutionTop=283+detail;
  const int hintTop=resolutionTop+30;
- int audioChoiceHeight=29,audioStatusHeight=19,audioValueHeight=27;
+ int audioChoiceHeight=29,audioStatusHeight=19,audioValueHeight=22;
  int hintHeight=resolutionRows_.empty()?22:42;
  std::vector<int> resolutionHeights(resolutionRows_.size(),30);
  if(HDC dc=GetDC(displayPane_.window)){
@@ -360,8 +360,8 @@ void View::layout(int w,int h){
    };
    audioChoiceHeight=std::max(29,measure(text(audioExpand_),rightWidth-67)+7);
    audioStatusHeight=measure(text(audioStatus_),rightWidth-40);
-   SelectObject(dc,valueFont_);
-   audioValueHeight=std::max(27,measure(text(audioValue_),rightWidth-40));
+   SelectObject(dc,headingFont_);
+   audioValueHeight=std::max(22,measure(text(audioValue_),rightWidth-40));
    SelectObject(dc,font_);
   }
   if(!resolutionRows_.empty()){
@@ -754,7 +754,7 @@ void View::setAudioOutputs(const std::vector<gameaudio::Endpoint>& endpoints,con
    audioHeading_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
    SendMessageW(audioHeading_,WM_SETFONT,reinterpret_cast<WPARAM>(sectionFont_),TRUE);
    audioValue_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
-   SendMessageW(audioValue_,WM_SETFONT,reinterpret_cast<WPARAM>(valueFont_),TRUE);
+   SendMessageW(audioValue_,WM_SETFONT,reinterpret_cast<WPARAM>(headingFont_),TRUE);
    audioStatus_=make(L"STATIC",L"",SS_LEFT|SS_NOPREFIX,0,displayPane_.window);
    audioExpand_=make(L"BUTTON",L"",BS_PUSHBUTTON|WS_TABSTOP|WS_GROUP,AudioExpand,displayPane_.window);
    if(hover_)hover_->attachAction(audioExpand_);

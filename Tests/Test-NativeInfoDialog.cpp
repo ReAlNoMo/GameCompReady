@@ -7,6 +7,7 @@
 namespace {
 bool observed=false;
 bool english=false;
+bool onlyIslc=false;
 
 std::wstring controlText(HWND dialog,int id){
  wchar_t text[2048]{};
@@ -55,7 +56,8 @@ void checkToolCards(HWND dialog){
   assert(GetBkColor(dc)!=background);
   ReleaseDC(title,dc);
  }
- assert(titles[0].top==titles[1].top&&bodies[0].right<titles[1].left);
+ assert(titles[0].left==titles[1].left&&titles[0].right==titles[1].right);
+ assert(bodies[0].bottom<titles[1].top);
 }
 
 void CALLBACK inspect(HWND,UINT,UINT_PTR timer,DWORD){
@@ -66,13 +68,33 @@ void CALLBACK inspect(HWND,UINT,UINT_PTR timer,DWORD){
  assert(controlText(dialog,4).find(L"Ubisoft Connect")!=std::wstring::npos);
  assert(controlText(dialog,10)==(english?L"Games":L"Spiele"));
  assert(controlText(dialog,20)==(english?L"Supported Applications and Information":L"Unterstützte Programme und Infos"));
+ assert(controlText(dialog,25)==(english?L"Publisher: ReAlNoMo":L"Herausgeber: ReAlNoMo"));
+ assert(controlText(dialog,26)==L"https://github.com/ReAlNoMo/GameCompReady");
+ const auto link=GetDlgItem(dialog,26);
+ const auto closeButton=GetDlgItem(dialog,IDOK);
+ assert(link&&closeButton&&(GetWindowLongPtrW(link,GWL_STYLE)&WS_TABSTOP));
+ assert(GetNextDlgTabItem(dialog,closeButton,FALSE)==link);
+ assert(GetNextDlgTabItem(dialog,link,FALSE)==closeButton);
  const auto resolution=controlText(dialog,2);
  assert(resolution.find(english?L"game and desktop":L"Spiel und Desktop")!=std::wstring::npos);
  assert(resolution.find(english?L"does not have to change":L"nicht umstellen muss")!=std::wstring::npos);
  assert(controlText(dialog,17)==(english?L"Game Custom Resolution":L"Benutzerdefinierte Spielauflösung"));
- assert(controlText(dialog,18)==(english?L"Recommendations":L"Empfehlungen"));
+ assert(controlText(dialog,21)==(english?L"Game Custom Colors":L"Benutzerdefinierte Spielfarben"));
+ assert(controlText(dialog,22).find(english?L"selected game":L"ausgewählte Spiel")!=std::wstring::npos);
+ assert(controlText(dialog,23)==(english?L"Game Custom Audio":L"Benutzerdefinierte Spielaudioausgabe"));
+ assert(controlText(dialog,24).find(english?L"previous Windows output":L"vorherigen Windows-Ausgang")!=std::wstring::npos);
+ assert(controlText(dialog,18)==(english?L"Game Updates":L"Spiele-Updates"));
  assert(controlText(dialog,13).find(L"Steam")!=std::wstring::npos);
- assert(controlText(dialog,12)==(english?L"Tools":L"Werkzeuge"));
+ assert(controlText(dialog,19)==(english?L"The scan may miss some installed apps.":L"Die Suche kann installierte Programme übersehen."));
+ for(int id:{13,18,19}){
+  const HWND control=GetDlgItem(dialog,id);
+  const HDC dc=GetDC(control);
+  assert(dc);
+  SendMessageW(dialog,WM_CTLCOLORSTATIC,reinterpret_cast<WPARAM>(dc),reinterpret_cast<LPARAM>(control));
+  assert(GetBkColor(dc)==modal::cardBackground);
+  ReleaseDC(control,dc);
+ }
+ assert(controlText(dialog,12)==(english?L"Recommended Tools":L"Empfohlene Werkzeuge"));
  assert(!(GetWindowLongPtrW(GetDlgItem(dialog,3),GWL_STYLE)&WS_VSCROLL));
  assert(controlText(dialog,5)==L"Dual Monitor Tools");
  assert(controlText(dialog,6)==L"Intelligent Standby List Cleaner");
@@ -95,8 +117,8 @@ void CALLBACK inspect(HWND,UINT,UINT_PTR timer,DWORD){
   SendMessageW(dialog,WM_DPICHANGED,MAKEWPARAM(dpi,dpi),reinterpret_cast<LPARAM>(&suggested));
   checkToolCards(dialog);
   LONG previousBottom=0;
-  for(int id:{20,10,3,19,17,2,16,12,14,18,13}){
-   if(id!=3)checkToolText(dialog,id,controlText(dialog,id));
+  for(int id:{20,25,26,11,4,19,17,2,16,21,22,23,24,12,5,14,6,15,18,13}){
+   if(id!=4)checkToolText(dialog,id,controlText(dialog,id));
    RECT bounds{};
    assert(GetWindowRect(GetDlgItem(dialog,id),&bounds));
    assert(id==20||previousBottom<=bounds.top);
@@ -104,7 +126,7 @@ void CALLBACK inspect(HWND,UINT,UINT_PTR timer,DWORD){
   }
   RECT appsList{},detection{},islcCard{},recommendations{};
   assert(GetWindowRect(GetDlgItem(dialog,4),&appsList)&&GetWindowRect(GetDlgItem(dialog,19),&detection));
-  assert(appsList.bottom<=detection.top);
+  assert(appsList.bottom<detection.top&&appsList.left==detection.left&&appsList.right==detection.right);
   assert(GetWindowRect(GetDlgItem(dialog,15),&islcCard)&&GetWindowRect(GetDlgItem(dialog,18),&recommendations));
   assert(islcCard.bottom<=recommendations.top);
   checkToolText(dialog,16,support);
@@ -144,6 +166,22 @@ void CALLBACK inspect(HWND,UINT,UINT_PTR timer,DWORD){
  KillTimer(nullptr,timer);
  SendMessageW(dialog,WM_COMMAND,IDOK,0);
 }
+
+void CALLBACK inspectReducedTools(HWND,UINT,UINT_PTR timer,DWORD){
+ HWND dialog=FindWindowW(L"GameCompReady.Info",nullptr);
+ if(!dialog)return;
+ assert(!GetDlgItem(dialog,5)&&!GetDlgItem(dialog,14)&&!GetDlgItem(dialog,19));
+ assert((GetDlgItem(dialog,12)!=nullptr)==onlyIslc);
+ assert((GetDlgItem(dialog,6)!=nullptr)==onlyIslc);
+ assert((GetDlgItem(dialog,15)!=nullptr)==onlyIslc);
+ RECT last{},updates{};
+ assert(GetWindowRect(GetDlgItem(dialog,onlyIslc?15:24),&last));
+ assert(GetWindowRect(GetDlgItem(dialog,18),&updates));
+ assert(last.bottom<updates.top);
+ observed=true;
+ KillTimer(nullptr,timer);
+ SendMessageW(dialog,WM_COMMAND,IDOK,0);
+}
 }
 
 int main(){
@@ -175,6 +213,14 @@ int main(){
   infodialog::show(owner,english,apps);
   assert(observed);
   assert(IsWindowEnabled(owner));
+ }
+ for(bool includeIslc:{false,true}){
+  onlyIslc=includeIslc;
+  observed=false;
+  const std::vector<programs::App> reduced=includeIslc?std::vector<programs::App>{apps[4]}:std::vector<programs::App>{};
+  assert(SetTimer(nullptr,0,30,inspectReducedTools));
+  infodialog::show(owner,false,reduced);
+  assert(observed&&IsWindowEnabled(owner));
  }
  DestroyWindow(owner);
  UnregisterClassW(c.lpszClassName,instance);

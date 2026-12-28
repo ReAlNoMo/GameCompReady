@@ -2,6 +2,9 @@
 
 #include <windows.h>
 #include <cassert>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 
@@ -12,6 +15,12 @@ using amdgamecolors::Values;
 
 bool exists(const std::wstring& path) {
  return GetFileAttributesW(path.c_str())!=INVALID_FILE_ATTRIBUTES;
+}
+
+std::string snapshotBytes(const std::wstring& path) {
+ std::ifstream content(std::filesystem::path(path),std::ios::binary);
+ assert(content);
+ return {std::istreambuf_iterator<char>(content),std::istreambuf_iterator<char>()};
 }
 
 struct FakeColors {
@@ -61,19 +70,29 @@ int main() {
  const auto original=device.current;
  const auto backend=device.connection();
  const Values target{7500,17,4,110,128};
+ const Values next{8100,1,1,60,80};
 
  assert(gamecolors::restore(file,backend)==RestoreResult::NothingSaved);
  assert(gamecolors::apply(file,{7550,0,0,100,100},backend)==ApplyResult::Unsupported);
+ assert(gamecolors::apply(file,original.values,backend)==ApplyResult::Unchanged);
  assert(device.writes==0 && !exists(file));
  assert(gamecolors::apply(file,target,backend)==ApplyResult::Applied);
  assert(!device.current.legacyMaster && device.current.temperatureEnabled && device.current.values==target);
  assert(exists(file));
- assert(gamecolors::apply(file,{8100,1,1,60,80},backend)==ApplyResult::PendingRestore);
- assert(device.writes==1 && device.current.values==target);
+ const auto originalBytes=snapshotBytes(file);
+ assert(gamecolors::apply(file,next,backend)==ApplyResult::Applied);
+ assert(device.writes==2 && device.current.values==next && snapshotBytes(file)==originalBytes);
+ assert(gamecolors::apply(file,next,backend)==ApplyResult::Unchanged);
+ assert(device.writes==2 && snapshotBytes(file)==originalBytes);
+
+ device.failures=1;
+ assert(gamecolors::apply(file,target,backend)==ApplyResult::ApplyFailed);
+ assert(device.writes==4 && device.current.values==next && snapshotBytes(file)==originalBytes);
 
  device.current.identity=L"different-screen";
+ assert(gamecolors::apply(file,target,backend)==ApplyResult::PendingRestore);
  assert(gamecolors::restore(file,backend)==RestoreResult::Failed);
- assert(device.writes==1 && exists(file));
+ assert(device.writes==4 && snapshotBytes(file)==originalBytes);
  device.current.identity=original.identity;
 
  assert(gamecolors::restore(file,backend)==RestoreResult::Restored);
@@ -132,7 +151,7 @@ int main() {
  }
  const int before=device.writes;
  assert(gamecolors::restore(file,backend)==RestoreResult::Failed);
- assert(gamecolors::apply(file,target,backend)==ApplyResult::PendingRestore);
+ assert(gamecolors::apply(file,target,backend)==ApplyResult::BackupFailure);
  assert(device.writes==before && exists(file));
  assert(DeleteFileW(file.c_str()));
  {
@@ -145,7 +164,12 @@ int main() {
   assert(gamecolors::apply(file,{6500,0,359,100,75},driver)==ApplyResult::Applied);
   assert((nvidia.current.values==Values{0,0,0,0,75}));
   assert(nvidia.current.controls==0x10&&!nvidia.current.temperatureEnabled);
+  const auto originalNvidiaBytes=snapshotBytes(file);
+  assert(gamecolors::apply(file,{6500,0,359,100,65},driver)==ApplyResult::Applied);
+  assert((nvidia.current.values==Values{0,0,0,0,65}));
+  assert(snapshotBytes(file)==originalNvidiaBytes);
   nvidia.current.controls|=0x04;
+  assert(gamecolors::apply(file,{6500,0,0,100,75},driver)==ApplyResult::PendingRestore);
   assert(gamecolors::restore(file,driver)==RestoreResult::Failed&&exists(file));
   nvidia.current.controls=0x10;
   assert(gamecolors::restore(file,driver)==RestoreResult::Restored&&!exists(file));

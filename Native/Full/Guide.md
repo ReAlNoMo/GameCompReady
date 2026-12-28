@@ -8,11 +8,11 @@ GameCompReady is built around FACEIT and a range of competitive games. A profile
 
 The launcher starts selected applications and optionally one supported game per profile. The native `GameCompReady.exe` does not require PowerShell scripts at runtime. It is intended for 64-bit Windows, primarily Windows 11. Install games, their platforms and optional apps separately.
 
-**First launch on Windows.** Code signing is in progress. For a ZIP from the official project download, if SmartScreen only warns about an unrecognized app, choose **More info → Run anyway** when available. Stop if Windows reports malware or your device blocks the action. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
+**First launch on Windows.** The current builds are unsigned. Code signing is planned for a later release. Open only a complete ZIP from an official project download or one sent directly by the maintainer. If Microsoft Defender SmartScreen warns that this verified app is unrecognized, choose **More info → Run anyway** when Windows offers it. Stop if Windows reports malware or your device policy blocks the launch. [Microsoft SmartScreen guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app#step-6-handle-smartscreen-for-new-apps)
 
 1. Start `GameCompReady.exe`. Installed applications are detected on first launch. Select **Detect installed apps** to repeat the search later.
 2. Select a profile and check the applications to start. Only one game can be selected under **Games** at a time. Selecting a game also selects the required entry under **Platforms**, such as Steam for CS2. The profile icons create, save and delete profiles. Use the save icon to keep your selection without pressing RUN. **Not Installed** lists applications that the scan did not find. When the list is longer than the Apps panel, scroll inside that panel.
-3. Use the **DE/EN** button to switch languages. Hover over an icon to see what it means. In **Settings**, choose the launcher monitor, starting position, Windows startup and whether to minimize to the taskbar or system tray. If the chosen monitor is unavailable, the main display is used as a fallback.
+3. Use the **DE/EN** button to switch languages. Hover over an icon to see what it means. In **Settings**, choose the launcher monitor, **Left** or **Right** for its starting position, Windows startup and whether to minimize to the taskbar or system tray. If the chosen monitor is unavailable, the main display is used as a fallback.
 4. **RUN** applies the chosen playback output before starting any applications. The selected FACEIT apps start first, followed by desktop tools, voice apps and required game platforms. It recognizes applications already running. It then verifies the selected Anti-Cheat, applies the selected resolution and colors if needed, and launches the game. When a game and FACEIT Anti-Cheat are selected, the launcher waits up to 30 seconds for the Anti-Cheat process, then checks for the accessible “LOGOUT” and “Connected” indicators. “LOGIN WITH FACEIT” keeps the launch paused. Open the Anti-Cheat window and sign in if necessary. Launch resumes when GameCompReady confirms the connection. Click **Cancel launch** to stop the remaining launch steps. GameCompReady attempts to restore the affected settings and reports any incomplete reset in the launch log. Applications you already see open stay running. The launcher waits up to 180 seconds for the CS2 game window. The launch log shows status and errors.
 
 ## After the game starts
@@ -49,7 +49,7 @@ Game Custom Colors requires **AMD Software: Adrenalin Edition** or an **NVIDIA g
 
 NVIDIA support is experimental. It offers **Digital Vibrance** and **Hue** when the driver exposes the corresponding functions. The control panel can stay closed. NVIDIA exposes these controls through undocumented NVAPI functions, so availability can vary by driver and monitor. NVIDIA controls require a uniquely identified main display with Windows Advanced Color, including HDR, turned off. GameCompReady keeps AMD and NVIDIA profile values separate. **(not supported)** means that the software, driver or display could not be verified. [NVIDIA Control Panel Help](https://www.nvidia.com/content/Control-Panel-Help/vLatest/en-us/mergedProjects/Display/CS_Adjust_Color_Settings_Advanced.htm) · [NVIDIA NVAPI SDK](https://github.com/NVIDIA/nvapi) · [NVAPIWrapper implementation](https://github.com/falahati/NvAPIWrapper/blob/master/NvAPIWrapper/Native/DisplayApi.cs)
 
-GameCompReady saves the desktop colors and the color temperature mode before applying any changes. **Restore Original Settings** or **GCR Restore Original Settings** restores those values even if the resolution stayed the same. Keep the same monitor connected for the reset. A backup from an older version may briefly bring up Adrenalin to restore the saved **Custom Color** switch. If a reset fails, GameCompReady retains the color backup for another attempt.
+GameCompReady saves the desktop colors and the color temperature mode before the first change. Press **RUN** again to apply different colors on the same supported display, including while the selected game is running. The original backup stays available for **Restore Original Settings** or **GCR Restore Original Settings**. Keep the original monitor connected for the reset. A backup from an older version may briefly bring up Adrenalin to restore the saved **Custom Color** switch. If a reset fails, GameCompReady retains the color backup for another attempt.
 
 NVIDIA's public output-color API covers signal settings such as color format and bit depth. GameCompReady leaves brightness, contrast, gamma and color temperature unavailable on NVIDIA because it cannot reliably restore the corresponding control-panel settings. [NVIDIA SDK reference](https://docs.nvidia.com/nvapi/group__dispcontrol.html) · [Microsoft gamma ramp notes](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp)
 
@@ -68,13 +68,15 @@ Use **Settings → Diagnostics → Export diagnostics** to save a local JSON rep
 
 Use **Settings → Diagnostics → Report a bug** to open the displayed URL in your default browser. Sign in with a GitHub account that has access to the repository and include only reviewed, relevant lines from **Launch Log** or the JSON report. Remove personal information from the excerpt. Keep the complete JSON file on your PC.
 
+Report suspected vulnerabilities privately through the maintainer or follow the [security policy](https://github.com/ReAlNoMo/GameCompReady/security/policy) when you have repository access. Use the issue form for ordinary bugs.
+
 ## Profiles and local files
 
 Profiles and native settings are stored in `%LOCALAPPDATA%\CS2-Initializer\NativeGuiSettings.json`. If native settings do not exist, the existing PowerShell `GuiSettings.json` is read as a starting point and is not overwritten. Display and playback backups and local events are also kept in this per-user directory. The EXE can run from any extracted folder. Update your desktop and startup shortcuts if you move it. GameCompReady and the old CS2 Launcher share local state and cannot run together. If the old launcher still starts with Windows, remove its startup shortcut before enabling the GameCompReady one.
 
 ## Update GameCompReady
 
-Close GameCompReady, then use the complete ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) when a release is available. You can also extract it to a new folder and point your shortcuts there. Profiles and settings stay in your Windows user folder.
+Close GameCompReady, then use the complete ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases). You can also extract it to a new folder and point your shortcuts there. Profiles and settings stay in your Windows user folder.
 
 **In-app updates are temporarily disabled.** The planned update check will compare your installed version with the latest public GitHub release. Installing an executable update requires a valid code signature and a publisher certificate that matches the one configured in the installed launcher.
 
@@ -97,7 +99,7 @@ The selected game’s resolution appears without a refresh rate. **(not supporte
 
 ## Windows tools
 
-Under **Info → Tools**, you can read about Dual Monitor Tools and ISLC. In DMT, you can configure a hotkey to lock your pointer to the main display when you open the CS2 menu with Esc. This keeps the pointer on that display and prevents accidental switches out of the game caused by clicks on another display. ISLC monitors the Windows standby memory cache and can clear it at configured thresholds or on demand. This may help with memory-related stutter. A custom timer resolution is optional in ISLC. [DMT cursor documentation](https://dualmonitortool.sourceforge.net/dmt_cursor.html) · [ISLC features](https://www.wagnardsoft.com/forums/viewtopic.php?t=1256)
+Under **Info → Recommended Tools**, you can read about Dual Monitor Tools and ISLC. In DMT, you can configure a hotkey to lock your pointer to the main display when you open the CS2 menu with Esc. This keeps the pointer on that display and prevents accidental switches out of the game caused by clicks on another display. ISLC monitors the Windows standby memory cache and can clear it at configured thresholds or on demand. This may help with memory-related stutter. A custom timer resolution is optional in ISLC. [DMT cursor documentation](https://dualmonitortool.sourceforge.net/dmt_cursor.html) · [ISLC features](https://www.wagnardsoft.com/forums/viewtopic.php?t=1256)
 
 ## Game icons
 

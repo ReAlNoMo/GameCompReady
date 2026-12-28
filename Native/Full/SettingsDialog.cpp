@@ -11,16 +11,27 @@
 #include <array>
 #include <algorithm>
 namespace settingsdialog { namespace {
-constexpr int Monitor=101, Corner=102, Tray=103, Language=104, Auto=105, Save=106, Cancel=107, Export=108, ExitAfter=109, CheckUpdates=110, AutoUpdates=111, ReportBug=112, DiagnosticDetails=113, DiagnosticPrivacy=114, ReportDestinationHint=115, ReportDestination=116, ExportProfiles=117, ImportProfiles=118, MonitorButton=200, CornerButton=220;
-constexpr int contentWidth=460,contentHeight=794,updatesSectionHeight=93,profileSectionHeight=72;
+constexpr int Monitor=101, Position=102, Tray=103, Language=104, Auto=105, Save=106, Cancel=107, Export=108, ExitAfter=109, CheckUpdates=110, AutoUpdates=111, ReportBug=112, DiagnosticDetails=113, DiagnosticPrivacy=114, ReportDestinationHint=115, ReportDestination=116, ExportProfiles=117, ImportProfiles=118, MonitorButton=200, PositionButton=220;
+constexpr wchar_t const* positionIds[]={L"TopLeft",L"TopRight"};
+constexpr int positionCount=static_cast<int>(std::size(positionIds));
+constexpr int MonitorHeading=119,PositionHeading=120,BehaviorHeading=121,LanguageHeading=122,
+ DiagnosticsHeading=123,UpdatesHeading=124,ProfilesHeading=125;
+constexpr int contentWidth=560,margin=20,cardWidth=520,cardPadding=12,cardGap=12;
+constexpr int inside=margin+cardPadding,insideWidth=cardWidth-2*cardPadding;
+constexpr int columnWidth=(insideWidth-cardGap)/2,secondColumn=inside+columnWidth+cardGap;
+constexpr int monitorTop=20,monitorHeight=204,behaviorTop=monitorTop+monitorHeight+cardGap,behaviorHeight=136;
+constexpr int diagnosticsTop=behaviorTop+behaviorHeight+cardGap,diagnosticsHeight=282;
+constexpr int updatesHeight=116,profilesHeight=84,footerHeight=36;
 constexpr wchar_t bugReportUrl[]=L"https://github.com/ReAlNoMo/GameCompReady/issues/new?template=problem-report.yml";
-bool usesNormalFont(const wchar_t* type,int id) {
- return _wcsicmp(type,L"STATIC")!=0||id==DiagnosticDetails||id==DiagnosticPrivacy||id==ReportDestinationHint;
+bool isHeading(int id) {
+ return id>=MonitorHeading&&id<=ProfilesHeading;
 }
-struct Dialog { HWND owner=nullptr; modal::Layout layout{contentWidth,contentHeight}; void (*exportDiagnostics)(HWND)=nullptr; profiles::Settings value; bool autostart=false,accepted=false,updatesRequested=false,updatesAvailable=false; HWND window=nullptr,tooltip=nullptr; UINT dpi=96; HFONT font=nullptr,bold=nullptr; HBRUSH bg=nullptr; std::vector<std::wstring> monitors,labels; std::vector<RECT> bounds; std::array<std::wstring,10> tips;
+struct Dialog { HWND owner=nullptr; modal::Layout layout{contentWidth,0}; void (*exportDiagnostics)(HWND)=nullptr; profiles::Settings value; bool autostart=false,accepted=false,updatesRequested=false,updatesAvailable=false; HWND window=nullptr,tooltip=nullptr; UINT dpi=96; HFONT font=nullptr,bold=nullptr; HBRUSH bg=nullptr,cardBrush=nullptr; HPEN cardPen=nullptr; std::vector<std::wstring> monitors,labels; std::vector<RECT> bounds; std::array<std::wstring,10> tips;
  void (*transferProfiles)(HWND, ProfileTransfer)=nullptr;
- int profileTop() const { return contentHeight-48-(updatesAvailable?0:updatesSectionHeight); }
- int height() const { return profileTop()+48+(transferProfiles?profileSectionHeight:0); }
+ int updatesTop() const { return diagnosticsTop+diagnosticsHeight+cardGap; }
+ int profilesTop() const { return updatesTop()+(updatesAvailable?updatesHeight+cardGap:0); }
+ int footerTop() const { return profilesTop()+(transferProfiles?profilesHeight+cardGap:0); }
+ int height() const { return footerTop()+footerHeight+margin; }
 };
 constexpr wchar_t hoverProperty[]=L"CS2SettingsHover";
 LRESULT CALLBACK hoverProc(HWND h,UINT message,WPARAM wp,LPARAM lp,UINT_PTR id,DWORD_PTR){
@@ -31,10 +42,10 @@ LRESULT CALLBACK hoverProc(HWND h,UINT message,WPARAM wp,LPARAM lp,UINT_PTR id,D
  int controlId=GetDlgCtrlID(h);
  if(message==WM_SETFOCUS||message==WM_KILLFOCUS||message==WM_UPDATEUISTATE)InvalidateRect(h,nullptr,FALSE);
  if(message==WM_ERASEBKGND&&(controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates))return 1;
- if(message==WM_PAINT&&(controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates)){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(RGB(26,29,34));FillRect(dc,&r,bg);DeleteObject(bg);int side=MulDiv(16,GetDpiForWindow(h),96);RECT box{1,(r.bottom-side)/2,1+side,(r.bottom+side)/2};bool checked=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED;HBRUSH fill=CreateSolidBrush(checked?RGB(255,157,60):RGB(30,33,38));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(115,125,135));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,box.left,box.top,box.right,box.bottom,MulDiv(5,GetDpiForWindow(h),96),MulDiv(5,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);if(checked)uiicons::draw(dc,box,GetDpiForWindow(h),uiicons::Icon::Check,RGB(20,20,20),14);wchar_t text[256]{};GetWindowTextW(h,text,256);r.left=box.right+MulDiv(9,GetDpiForWindow(h),96);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,text,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE);if(controlfocus::visible(h)){GetClientRect(h,&r);controlfocus::draw(dc,r,GetDpiForWindow(h));}SelectObject(dc,old);EndPaint(h,&ps);return 0;}
+ if(message==WM_PAINT&&(controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates)){PAINTSTRUCT ps{};HDC dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(modal::cardBackground);FillRect(dc,&r,bg);DeleteObject(bg);int side=MulDiv(16,GetDpiForWindow(h),96);RECT box{1,(r.bottom-side)/2,1+side,(r.bottom+side)/2};bool checked=SendMessageW(h,BM_GETCHECK,0,0)==BST_CHECKED;HBRUSH fill=CreateSolidBrush(checked?RGB(255,157,60):RGB(30,33,38));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(115,125,135));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,box.left,box.top,box.right,box.bottom,MulDiv(5,GetDpiForWindow(h),96),MulDiv(5,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);if(checked)uiicons::draw(dc,box,GetDpiForWindow(h),uiicons::Icon::Check,RGB(20,20,20),14);wchar_t text[256]{};GetWindowTextW(h,text,256);r.left=box.right+MulDiv(9,GetDpiForWindow(h),96);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,text,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE);if(controlfocus::visible(h)){GetClientRect(h,&r);controlfocus::draw(dc,r,GetDpiForWindow(h));}SelectObject(dc,old);EndPaint(h,&ps);return 0;}
  LRESULT result=DefSubclassProc(h,message,wp,lp);
  if((controlId==Tray||controlId==Auto||controlId==ExitAfter||controlId==AutoUpdates)&&(message==BM_SETCHECK||message==WM_ENABLE))InvalidateRect(h,nullptr,FALSE);
- if(message==WM_PAINT&&(controlId==Monitor||controlId==Corner||controlId==Language)){HDC dc=GetDC(h);if(dc){RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(RGB(26,29,34));FillRect(dc,&r,bg);DeleteObject(bg);HBRUSH fill=CreateSolidBrush(RGB(17,19,22));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(72,79,88));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,r.left,r.top,r.right,r.bottom,MulDiv(7,GetDpiForWindow(h),96),MulDiv(7,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);const UINT dpi=GetDpiForWindow(h);r.left+=MulDiv(8,dpi,96);r.right-=MulDiv(24,dpi,96);wchar_t value[512]{};GetWindowTextW(h,value,512);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,value,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(dc,old);GetClientRect(h,&r);RECT arrow{r.right-MulDiv(22,dpi,96),r.top,r.right-MulDiv(3,dpi,96),r.bottom};uiicons::draw(dc,arrow,dpi,uiicons::Icon::ChevronDown,IsWindowEnabled(h)?RGB(165,175,185):RGB(119,129,139),14);if(controlfocus::visible(h))controlfocus::draw(dc,r,dpi);ReleaseDC(h,dc);}}
+ if(message==WM_PAINT&&(controlId==Monitor||controlId==Position||controlId==Language)){HDC dc=GetDC(h);if(dc){RECT r{};GetClientRect(h,&r);HBRUSH bg=CreateSolidBrush(modal::cardBackground);FillRect(dc,&r,bg);DeleteObject(bg);HBRUSH fill=CreateSolidBrush(RGB(17,19,22));HPEN pen=CreatePen(PS_SOLID,1,GetPropW(h,hoverProperty)?RGB(255,157,60):RGB(72,79,88));HGDIOBJ ob=SelectObject(dc,fill),op=SelectObject(dc,pen);RoundRect(dc,r.left,r.top,r.right,r.bottom,MulDiv(7,GetDpiForWindow(h),96),MulDiv(7,GetDpiForWindow(h),96));SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(fill);DeleteObject(pen);const UINT dpi=GetDpiForWindow(h);r.left+=MulDiv(8,dpi,96);r.right-=MulDiv(24,dpi,96);wchar_t value[512]{};GetWindowTextW(h,value,512);HFONT f=reinterpret_cast<HFONT>(SendMessageW(h,WM_GETFONT,0,0));HGDIOBJ old=SelectObject(dc,f);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(235,237,240));DrawTextW(dc,value,-1,&r,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);SelectObject(dc,old);GetClientRect(h,&r);RECT arrow{r.right-MulDiv(22,dpi,96),r.top,r.right-MulDiv(3,dpi,96),r.bottom};uiicons::draw(dc,arrow,dpi,uiicons::Icon::ChevronDown,IsWindowEnabled(h)?RGB(165,175,185):RGB(119,129,139),14);if(controlfocus::visible(h))controlfocus::draw(dc,r,dpi);ReleaseDC(h,dc);}}
  return result;
 }
 void addTip(Dialog* d,HWND child,size_t index,const std::wstring& text){if(!d->tooltip||!child||index>=d->tips.size())return;d->tips[index]=text;TOOLINFOW tip{};tip.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));tip.uFlags=TTF_IDISHWND|TTF_SUBCLASS;tip.hwnd=d->window;tip.uId=reinterpret_cast<UINT_PTR>(child);tip.lpszText=const_cast<wchar_t*>(d->tips[index].c_str());SendMessageW(d->tooltip,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tip));SetWindowSubclass(child,hoverProc,1,0);}
@@ -58,7 +69,7 @@ void drawPositionButton(const Dialog* dialog, const DRAWITEMSTRUCT& item, bool m
 
  const int saved = SaveDC(dc);
  if (!saved) return;
- FillRect(dc, &bounds, dialog->bg);
+ FillRect(dc, &bounds, dialog->cardBrush);
  HBRUSH fill = CreateSolidBrush(background);
  HPEN edge = CreatePen(PS_SOLID, scale(dialog, 1), border);
  HPEN frame = CreatePen(PS_SOLID, scale(dialog, 1), outline);
@@ -71,7 +82,6 @@ void drawPositionButton(const Dialog* dialog, const DRAWITEMSTRUCT& item, bool m
  SelectObject(dc, frame);
  const int centerX = (bounds.left + bounds.right) / 2;
  const int centerY = (bounds.top + bounds.bottom) / 2;
- HPEN marker = nullptr;
  HFONT compactNumber = nullptr;
  if (monitor) {
   const bool compact = bounds.bottom - bounds.top < scale(dialog, 26);
@@ -105,29 +115,22 @@ void drawPositionButton(const Dialog* dialog, const DRAWITEMSTRUCT& item, bool m
   RoundRect(dc, screen.left, screen.top, screen.right, screen.bottom,
             scale(dialog, 5), scale(dialog, 5));
 
-  const bool right = index % 2 != 0;
-  const bool bottom = index >= 2;
-  const int inset = scale(dialog, 4);
-  const int x = right ? screen.right - inset - 1 : screen.left + inset;
-  const int y = bottom ? screen.bottom - inset - 1 : screen.top + inset;
-  const int horizontal = scale(dialog, right ? -6 : 6);
-  const int vertical = scale(dialog, bottom ? -5 : 5);
-  marker = CreatePen(PS_SOLID, scale(dialog, 2), detail);
-  SelectObject(dc, marker);
-  const POINT corner[]{{x + horizontal, y}, {x, y}, {x, y + vertical}};
-  Polyline(dc, corner, static_cast<int>(std::size(corner)));
+  const int inset=scale(dialog,3),stripeWidth=scale(dialog,5);
+  const int x=index==0?screen.left+inset:screen.right-inset-stripeWidth;
+  const RECT stripe{x,screen.top+inset,x+stripeWidth,screen.bottom-inset};
+  SetDCBrushColor(dc,detail);
+  FillRect(dc,&stripe,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
  }
 
  if (controlfocus::visible(item)) controlfocus::draw(dc, bounds, dialog->dpi);
  RestoreDC(dc, saved);
  if (compactNumber) DeleteObject(compactNumber);
- if (marker) DeleteObject(marker);
  DeleteObject(frame);
  DeleteObject(edge);
  DeleteObject(fill);
 }
 BOOL CALLBACK enumerate(HMONITOR monitor,HDC,LPRECT,LPARAM data){auto* d=reinterpret_cast<Dialog*>(data);MONITORINFOEXW info{};info.cbSize=sizeof(info);if(GetMonitorInfoW(monitor,&info)){DISPLAY_DEVICEW device{};device.cb=sizeof(device);std::wstring id;for(DWORD i=0;EnumDisplayDevicesW(info.szDevice,i,&device,1);++i){if((device.StateFlags&DISPLAY_DEVICE_ACTIVE)&&device.DeviceID[0]){id=device.DeviceID;break;}device={};device.cb=sizeof(device);}d->monitors.push_back(id.empty()?std::wstring(L"logical:")+info.szDevice:id);d->bounds.push_back(info.rcMonitor);d->labels.push_back(std::wstring(info.szDevice)+((info.dwFlags&MONITORINFOF_PRIMARY)?L" • Primary / Hauptbildschirm":L""));}return TRUE;}
-HWND control(Dialog* d,const wchar_t* type,const wchar_t* text,DWORD style,int id,int x,int y,int width,int height){HWND h=CreateWindowExW(0,type,text,WS_CHILD|WS_VISIBLE|style,scale(d,x),scale(d,y),scale(d,width),scale(d,height),d->window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(d->window,GWLP_HINSTANCE)),nullptr);SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(usesNormalFont(type,id)||!d->bold?d->font:d->bold),FALSE);d->layout.add(h,x,y,width,height);return h;}
+HWND control(Dialog* d,const wchar_t* type,const wchar_t* text,DWORD style,int id,int x,int y,int width,int height){HWND h=CreateWindowExW(0,type,text,WS_CHILD|WS_VISIBLE|style,scale(d,x),scale(d,y),scale(d,width),scale(d,height),d->window,reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(d->window,GWLP_HINSTANCE)),nullptr);SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(isHeading(id)?d->bold:d->font),FALSE);d->layout.add(h,x,y,width,height);return h;}
 void redraw(HWND w, int first, int count) {
  for (int i = 0; i < count; ++i) {
   if (HWND button = GetDlgItem(w, first + i)) InvalidateRect(button, nullptr, FALSE);
@@ -135,83 +138,131 @@ void redraw(HWND w, int first, int count) {
 }
 void setFonts(HWND window,Dialog& dialog){
  HFONT font=CreateFontW(-scale(&dialog,14),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
- HFONT bold=CreateFontW(-scale(&dialog,14),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
+ HFONT bold=CreateFontW(-scale(&dialog,14),0,0,0,FW_SEMIBOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Segoe UI");
  if(!font||!bold){if(font)DeleteObject(font);if(bold)DeleteObject(bold);return;}
  for(HWND child=GetWindow(window,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
-  wchar_t type[16]{};
-  GetClassNameW(child,type,16);
-  SendMessageW(child,WM_SETFONT,reinterpret_cast<WPARAM>(usesNormalFont(type,GetDlgCtrlID(child))?font:bold),FALSE);
+  SendMessageW(child,WM_SETFONT,reinterpret_cast<WPARAM>(isHeading(GetDlgCtrlID(child))?bold:font),FALSE);
  }
  if(dialog.font)DeleteObject(dialog.font);
  if(dialog.bold)DeleteObject(dialog.bold);
  dialog.font=font;
  dialog.bold=bold;
 }
+void drawCards(HDC dc,const Dialog& dialog){
+ const auto brush=SelectObject(dc,dialog.cardBrush),pen=SelectObject(dc,dialog.cardPen);
+ const int radius=scale(&dialog,8);
+ auto card=[&](int top,int height){
+  const auto bounds=dialog.layout.viewportRect({margin,top,margin+cardWidth,top+height});
+  RoundRect(dc,bounds.left,bounds.top,bounds.right,bounds.bottom,radius,radius);
+ };
+ card(monitorTop,monitorHeight);
+ card(behaviorTop,behaviorHeight);
+ card(diagnosticsTop,diagnosticsHeight);
+ if(dialog.updatesAvailable)card(dialog.updatesTop(),updatesHeight);
+ if(dialog.transferProfiles)card(dialog.profilesTop(),profilesHeight);
+ const auto horizontal=dialog.layout.viewportRect({inside,monitorTop+124,inside+insideWidth,monitorTop+124});
+ MoveToEx(dc,horizontal.left,horizontal.top,nullptr);
+ LineTo(dc,horizontal.right,horizontal.top);
+ const auto vertical=dialog.layout.viewportRect({inside+282,behaviorTop+12,inside+282,behaviorTop+behaviorHeight-12});
+ MoveToEx(dc,vertical.left,vertical.top,nullptr);
+ LineTo(dc,vertical.left,vertical.bottom);
+ SelectObject(dc,pen);
+ SelectObject(dc,brush);
+}
 LRESULT CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){auto* d=reinterpret_cast<Dialog*>(GetWindowLongPtrW(w,GWLP_USERDATA));if(m==WM_NCCREATE){d=static_cast<Dialog*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);SetWindowLongPtrW(w,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(d));d->window=w;}if(!d)return DefWindowProcW(w,m,wp,lp);bool en=d->value.language==L"en";switch(m){
-case WM_CREATE:{d->bg=CreateSolidBrush(RGB(26,29,34));setFonts(w,*d);EnumDisplayMonitors(nullptr,nullptr,enumerate,reinterpret_cast<LPARAM>(d));
-control(d,L"STATIC",en?L"Launcher Monitor":L"Monitor des Launchers",0,0,20,16,420,22);auto box=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,Monitor,20,40,420,250);int selected=-1;for(size_t i=0;i<d->monitors.size();++i){std::wstring title=L"Monitor "+std::to_wstring(i+1)+L"  ("+d->labels[i]+L")";SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(title.c_str()));if(_wcsicmp(d->monitors[i].c_str(),d->value.monitor.c_str())==0)selected=static_cast<int>(i);}SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(en?L"Primary monitor (fallback)":L"Hauptmonitor (Rückfall)"));if(selected<0)selected=static_cast<int>(d->monitors.size());SendMessageW(box,CB_SETCURSEL,selected,0);
+case WM_CREATE:{d->bg=CreateSolidBrush(modal::windowBackground);
+ d->cardBrush=CreateSolidBrush(modal::cardBackground);
+ d->cardPen=CreatePen(PS_SOLID,1,modal::cardBorder);
+ setFonts(w,*d);EnumDisplayMonitors(nullptr,nullptr,enumerate,reinterpret_cast<LPARAM>(d));
+control(d,L"STATIC",en?L"Launcher Monitor":L"Monitor des Launchers",0,MonitorHeading,inside,monitorTop+12,insideWidth,22);
+auto box=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_VSCROLL|WS_TABSTOP,Monitor,inside,monitorTop+38,insideWidth,250);int selected=-1;for(size_t i=0;i<d->monitors.size();++i){std::wstring title=L"Monitor "+std::to_wstring(i+1)+L"  ("+d->labels[i]+L")";SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(title.c_str()));if(_wcsicmp(d->monitors[i].c_str(),d->value.monitor.c_str())==0)selected=static_cast<int>(i);}SendMessageW(box,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(en?L"Primary monitor (fallback)":L"Hauptmonitor (Rückfall)"));if(selected<0)selected=static_cast<int>(d->monitors.size());SendMessageW(box,CB_SETCURSEL,selected,0);
 if(!d->bounds.empty()){
  RECT desktop=d->bounds.front();
  for(const auto& monitor:d->bounds)UnionRect(&desktop,&desktop,&monitor);
- const double factor=std::min(400.0/std::max<LONG>(1,desktop.right-desktop.left),
+ const double factor=std::min(static_cast<double>(insideWidth-4)/std::max<LONG>(1,desktop.right-desktop.left),
                               40.0/std::max<LONG>(1,desktop.bottom-desktop.top));
  std::vector<RECT> preview;
  bool overlap=false;
  for(size_t i=0;i<std::min<size_t>(6,d->bounds.size());++i){
   const auto& r=d->bounds[i];
-  const int x=20+static_cast<int>((r.left-desktop.left)*factor);
-  const int y=77+static_cast<int>((r.top-desktop.top)*factor);
+  const int x=inside+static_cast<int>((r.left-desktop.left)*factor);
+  const int y=monitorTop+76+static_cast<int>((r.top-desktop.top)*factor);
   RECT tile{x,y,x+std::max(20,static_cast<int>((r.right-r.left)*factor)-2),
                 y+std::max(17,static_cast<int>((r.bottom-r.top)*factor)-2)};
   for(const auto& other:preview){RECT intersection{};if(IntersectRect(&intersection,&tile,&other))overlap=true;}
   preview.push_back(tile);
  }
  for(size_t i=0;i<preview.size();++i){
-  const int x=20+static_cast<int>(i)*49;
-  const RECT tile=overlap?RECT{x,77,x+42,109}:preview[i];
+  const int x=inside+static_cast<int>(i)*49;
+  const int y=monitorTop+76;
+  const RECT tile=overlap?RECT{x,y,x+42,y+32}:preview[i];
   std::wstring label=std::to_wstring(i+1);
   control(d,L"BUTTON",label.c_str(),BS_OWNERDRAW|WS_TABSTOP,MonitorButton+static_cast<int>(i),
           tile.left,tile.top,tile.right-tile.left,tile.bottom-tile.top);
  }
 }
-control(d,L"STATIC",en?L"Starting Position":L"Startposition",0,0,20,126,200,20);auto corner=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,Corner,20,148,200,180);const wchar_t* names[]={en?L"Top left":L"Oben links",en?L"Top right":L"Oben rechts",en?L"Bottom left":L"Unten links",en?L"Bottom right":L"Unten rechts"};const wchar_t* ids[]={L"TopLeft",L"TopRight",L"BottomLeft",L"BottomRight"};int n=0;for(int i=0;i<4;i++){SendMessageW(corner,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(names[i]));if(d->value.corner==ids[i])n=i;}SendMessageW(corner,CB_SETCURSEL,n,0);for(int i=0;i<4;++i)control(d,L"BUTTON",names[i],BS_OWNERDRAW|WS_TABSTOP,CornerButton+i,238+i*49,145,42,32);
-auto tray=control(d,L"BUTTON",en?L"Minimize to system tray":L"Im Infobereich minimieren",BS_AUTOCHECKBOX|WS_TABSTOP,Tray,20,198,350,25);SendMessageW(tray,BM_SETCHECK,d->value.minimize==L"Tray"?BST_CHECKED:BST_UNCHECKED,0);auto autoBox=control(d,L"BUTTON",en?L"Start with Windows":L"Mit Windows starten",BS_AUTOCHECKBOX|WS_TABSTOP,Auto,20,230,350,25);SendMessageW(autoBox,BM_SETCHECK,d->autostart?BST_CHECKED:BST_UNCHECKED,0);auto exitBox=control(d,L"BUTTON",en?L"Exit after successful launch":L"Nach erfolgreichem Start beenden",BS_AUTOCHECKBOX|WS_TABSTOP,ExitAfter,20,262,400,25);SendMessageW(exitBox,BM_SETCHECK,d->value.exitAfterLaunch?BST_CHECKED:BST_UNCHECKED,0);control(d,L"STATIC",en?L"Language":L"Sprache",0,0,20,299,100,20);auto lang=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,Language,20,320,200,100);SendMessageW(lang,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Deutsch"));SendMessageW(lang,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"English"));SendMessageW(lang,CB_SETCURSEL,en?1:0,0);
-control(d,L"STATIC",en?L"Diagnostics":L"Diagnose",0,0,20,362,200,22);
+control(d,L"STATIC",en?L"Starting Position":L"Startposition",0,PositionHeading,inside,monitorTop+134,220,22);
+auto position=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,Position,inside,monitorTop+161,200,86);
+const wchar_t* names[]={en?L"Left":L"Links",en?L"Right":L"Rechts"};
+for(int i=0;i<positionCount;++i){
+ SendMessageW(position,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(names[i]));
+ control(d,L"BUTTON",names[i],BS_OWNERDRAW|WS_TABSTOP,PositionButton+i,inside+216+i*49,monitorTop+158,42,32);
+}
+const bool savedRight=d->value.corner==L"TopRight"||d->value.corner==L"BottomRight";
+SendMessageW(position,CB_SETCURSEL,savedRight?1:0,0);
+control(d,L"STATIC",en?L"Launcher Behavior":L"Verhalten",0,BehaviorHeading,inside,behaviorTop+12,270,22);
+auto tray=control(d,L"BUTTON",en?L"Minimize to system tray":L"Im Infobereich minimieren",
+ BS_AUTOCHECKBOX|WS_TABSTOP,Tray,inside,behaviorTop+38,270,25);
+SendMessageW(tray,BM_SETCHECK,d->value.minimize==L"Tray"?BST_CHECKED:BST_UNCHECKED,0);
+auto autoBox=control(d,L"BUTTON",en?L"Start with Windows":L"Mit Windows starten",
+ BS_AUTOCHECKBOX|WS_TABSTOP,Auto,inside,behaviorTop+68,270,25);
+SendMessageW(autoBox,BM_SETCHECK,d->autostart?BST_CHECKED:BST_UNCHECKED,0);
+auto exitBox=control(d,L"BUTTON",en?L"Exit after successful launch":L"Nach erfolgreichem Start beenden",
+ BS_AUTOCHECKBOX|WS_TABSTOP,ExitAfter,inside,behaviorTop+98,270,25);
+SendMessageW(exitBox,BM_SETCHECK,d->value.exitAfterLaunch?BST_CHECKED:BST_UNCHECKED,0);
+constexpr int languageLeft=inside+294,languageWidth=insideWidth-294;
+control(d,L"STATIC",en?L"Language":L"Sprache",0,LanguageHeading,languageLeft,behaviorTop+12,languageWidth,22);
+auto lang=control(d,L"COMBOBOX",L"",CBS_DROPDOWNLIST|WS_TABSTOP,Language,languageLeft,behaviorTop+38,languageWidth,86);
+SendMessageW(lang,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"Deutsch"));
+SendMessageW(lang,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(L"English"));
+SendMessageW(lang,CB_SETCURSEL,en?1:0,0);
+control(d,L"STATIC",en?L"Diagnostics":L"Diagnose",0,DiagnosticsHeading,inside,diagnosticsTop+12,insideWidth,22);
 control(d,L"STATIC",en
  ?L"The report helps diagnose launch, detection and display problems. It includes GameCompReady and Windows versions, hardware and display details, driver versions, detected and selected apps, and launch events and error codes."
  :L"Der Bericht hilft bei Start-, Erkennungs- und Anzeigeproblemen. Er enthält GameCompReady- und Windows-Versionen, Hardware- und Anzeigedaten, Treiberversionen, erkannte und ausgewählte Programme sowie Startereignisse und Fehlercodes.",
- SS_NOPREFIX,DiagnosticDetails,20,389,420,88);
+ SS_NOPREFIX,DiagnosticDetails,inside,diagnosticsTop+38,insideWidth,84);
 control(d,L"STATIC",en
  ?L"The JSON stays on this PC. Only share relevant lines on GitHub."
  :L"Die JSON-Datei bleibt lokal. Teile auf GitHub nur relevante Zeilen.",
- SS_NOPREFIX,DiagnosticPrivacy,20,484,420,44);
-control(d,L"BUTTON",en?L"Export diagnostics":L"Diagnose exportieren",BS_OWNERDRAW|WS_TABSTOP,Export,20,531,200,32);
-control(d,L"BUTTON",en?L"Report a bug":L"Fehler melden",BS_OWNERDRAW|WS_TABSTOP,ReportBug,230,531,210,32);
+ SS_NOPREFIX,DiagnosticPrivacy,inside,diagnosticsTop+126,insideWidth,26);
+control(d,L"BUTTON",en?L"Export diagnostics":L"Diagnose exportieren",BS_OWNERDRAW|WS_TABSTOP,Export,inside,diagnosticsTop+156,columnWidth,32);
+control(d,L"BUTTON",en?L"Report a bug":L"Fehler melden",BS_OWNERDRAW|WS_TABSTOP,ReportBug,secondColumn,diagnosticsTop+156,columnWidth,32);
 control(d,L"STATIC",en
  ?L"Clicking “Report a bug” opens the displayed URL."
  :L"Ein Klick auf „Fehler melden“ öffnet die angegebene URL.",
- SS_NOPREFIX,ReportDestinationHint,20,574,420,26);
+ SS_NOPREFIX,ReportDestinationHint,inside,diagnosticsTop+196,insideWidth,26);
 auto destination=control(d,L"EDIT",bugReportUrl,ES_MULTILINE|ES_READONLY|WS_TABSTOP,
-                         ReportDestination,20,602,420,46);
+                         ReportDestination,inside,diagnosticsTop+224,insideWidth,46);
 SendMessageW(destination,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,0);
 if(d->updatesAvailable){
- control(d,L"STATIC",L"Updates",0,0,20,653,200,22);
+ const int top=d->updatesTop();
+ control(d,L"STATIC",L"Updates",0,UpdatesHeading,inside,top+12,insideWidth,22);
  auto automatic=control(d,L"BUTTON",en?L"Install verified updates automatically":L"Geprüfte Updates automatisch installieren",
-  BS_AUTOCHECKBOX|WS_TABSTOP,AutoUpdates,20,675,400,25);
+  BS_AUTOCHECKBOX|WS_TABSTOP,AutoUpdates,inside,top+38,insideWidth,25);
  SendMessageW(automatic,BM_SETCHECK,d->value.automaticUpdates?BST_CHECKED:BST_UNCHECKED,0);
- control(d,L"BUTTON",en?L"Check for updates":L"Nach Updates suchen",BS_OWNERDRAW|WS_TABSTOP,CheckUpdates,20,705,200,32);
+ control(d,L"BUTTON",en?L"Check for updates":L"Nach Updates suchen",BS_OWNERDRAW|WS_TABSTOP,CheckUpdates,inside,top+70,columnWidth,32);
 }
 if(d->transferProfiles){
- const int top=d->profileTop();
- control(d,L"STATIC",en?L"Profiles":L"Profile",0,0,20,top,420,22);
- control(d,L"BUTTON",en?L"Export all profiles":L"Alle Profile exportieren",BS_OWNERDRAW|WS_TABSTOP,ExportProfiles,20,top+24,200,32);
- control(d,L"BUTTON",en?L"Import profiles":L"Profile importieren",BS_OWNERDRAW|WS_TABSTOP,ImportProfiles,230,top+24,210,32);
+ const int top=d->profilesTop();
+ control(d,L"STATIC",en?L"Profiles":L"Profile",0,ProfilesHeading,inside,top+12,insideWidth,22);
+ control(d,L"BUTTON",en?L"Export all profiles":L"Alle Profile exportieren",BS_OWNERDRAW|WS_TABSTOP,ExportProfiles,inside,top+38,columnWidth,32);
+ control(d,L"BUTTON",en?L"Import profiles":L"Profile importieren",BS_OWNERDRAW|WS_TABSTOP,ImportProfiles,secondColumn,top+38,columnWidth,32);
 }
-control(d,L"BUTTON",en?L"Save":L"Speichern",BS_OWNERDRAW|WS_TABSTOP,Save,260,d->height()-48,85,32);
-control(d,L"BUTTON",en?L"Cancel":L"Abbrechen",BS_OWNERDRAW|WS_TABSTOP,Cancel,355,d->height()-48,85,32);
+control(d,L"BUTTON",en?L"Save":L"Speichern",BS_OWNERDRAW|WS_TABSTOP,Save,contentWidth-margin-212,d->footerTop(),100,footerHeight);
+control(d,L"BUTTON",en?L"Cancel":L"Abbrechen",BS_OWNERDRAW|WS_TABSTOP,Cancel,contentWidth-margin-100,d->footerTop(),100,footerHeight);
 d->tooltip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,w,nullptr,reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(w,GWLP_HINSTANCE)),nullptr);
 for(size_t i=0;i<d->monitors.size()&&i<6;++i)addTip(d,GetDlgItem(w,MonitorButton+static_cast<int>(i)),i,(en?L"Launcher monitor ":L"Launcher-Monitor ")+std::to_wstring(i+1)+L" ("+d->labels[i]+L")");
-const wchar_t* cornerDe[]={L"Startposition: oben links",L"Startposition: oben rechts",L"Startposition: unten links",L"Startposition: unten rechts"};const wchar_t* cornerEn[]={L"Start position: top left",L"Start position: top right",L"Start position: bottom left",L"Start position: bottom right"};for(int i=0;i<4;++i)addTip(d,GetDlgItem(w,CornerButton+i),6+static_cast<size_t>(i),en?cornerEn[i]:cornerDe[i]);for(int id:{Monitor,Corner,Language,Tray,Auto,ExitAfter,Save,Cancel,Export,ReportBug,CheckUpdates,AutoUpdates,ExportProfiles,ImportProfiles}){HWND child=GetDlgItem(w,id);if(child)SetWindowSubclass(child,hoverProc,1,0);}d->layout.update(w,d->dpi);return 0;}
+const wchar_t* positionDe[]={L"Startposition: links",L"Startposition: rechts"};const wchar_t* positionEn[]={L"Start position: left",L"Start position: right"};for(int i=0;i<positionCount;++i)addTip(d,GetDlgItem(w,PositionButton+i),6+static_cast<size_t>(i),en?positionEn[i]:positionDe[i]);for(int id:{Monitor,Position,Language,Tray,Auto,ExitAfter,Save,Cancel,Export,ReportBug,CheckUpdates,AutoUpdates,ExportProfiles,ImportProfiles}){HWND child=GetDlgItem(w,id);if(child)SetWindowSubclass(child,hoverProc,1,0);}d->layout.update(w,d->dpi);return 0;}
 case WM_DPICHANGED:{
  d->dpi=HIWORD(wp);
  modal::resize(w,modal::place(d->owner,*reinterpret_cast<RECT*>(lp),contentWidth,d->height(),d->dpi));
@@ -226,22 +277,30 @@ case WM_PAINT:{
  PAINTSTRUCT paint{};
  HDC dc=BeginPaint(w,&paint);
  FillRect(dc,&paint.rcPaint,d->bg);
+ drawCards(dc,*d);
  EndPaint(w,&paint);
  return 0;
 }
-case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:{HDC dc=reinterpret_cast<HDC>(wp);const auto id=GetDlgCtrlID(reinterpret_cast<HWND>(lp));SetTextColor(dc,m==WM_CTLCOLORSTATIC&&id==0?RGB(255,157,60):id==DiagnosticPrivacy?RGB(165,175,185):RGB(235,237,240));SetBkColor(dc,RGB(26,29,34));return reinterpret_cast<LRESULT>(d->bg);}
+case WM_CTLCOLORSTATIC:case WM_CTLCOLORBTN:case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:{
+ HDC dc=reinterpret_cast<HDC>(wp);
+ const auto id=GetDlgCtrlID(reinterpret_cast<HWND>(lp));
+ SetTextColor(dc,isHeading(id)?modal::sectionAccent:id==DiagnosticPrivacy?RGB(165,175,185):RGB(235,237,240));
+ const bool footer=id==Save||id==Cancel;
+ SetBkColor(dc,footer?modal::windowBackground:modal::cardBackground);
+ return reinterpret_cast<LRESULT>(footer?d->bg:d->cardBrush);
+}
 case WM_DRAWITEM:{
  auto* it = reinterpret_cast<DRAWITEMSTRUCT*>(lp);
  if (it->CtlType != ODT_BUTTON) return FALSE;
  const bool isMonitor = it->CtlID >= MonitorButton && it->CtlID < MonitorButton + 6;
- const bool isCorner = it->CtlID >= CornerButton && it->CtlID < CornerButton + 4;
- if (isMonitor || isCorner) {
-  const int index = static_cast<int>(it->CtlID) - (isMonitor ? MonitorButton : CornerButton);
-  const bool selected = index == SendDlgItemMessageW(w, isMonitor ? Monitor : Corner, CB_GETCURSEL, 0, 0);
+ const bool isPosition = it->CtlID >= PositionButton && it->CtlID < PositionButton + positionCount;
+ if (isMonitor || isPosition) {
+  const int index = static_cast<int>(it->CtlID) - (isMonitor ? MonitorButton : PositionButton);
+  const bool selected = index == SendDlgItemMessageW(w, isMonitor ? Monitor : Position, CB_GETCURSEL, 0, 0);
   drawPositionButton(d, *it, isMonitor, index, selected);
   return TRUE;
  }
- bool hot=IsWindowEnabled(it->hwndItem) && GetPropW(it->hwndItem,hoverProperty);COLORREF bg=it->CtlID==Save?RGB(255,157,60):RGB(48,53,62);HBRUSH base=CreateSolidBrush(RGB(26,29,34));FillRect(it->hDC,&it->rcItem,base);DeleteObject(base);HBRUSH brush=CreateSolidBrush(bg);HPEN edge=CreatePen(PS_SOLID,1,hot?RGB(255,157,60):it->CtlID==Save?RGB(255,157,60):RGB(65,72,82));HGDIOBJ oldBrush=SelectObject(it->hDC,brush),oldEdge=SelectObject(it->hDC,edge);RoundRect(it->hDC,it->rcItem.left,it->rcItem.top,it->rcItem.right,it->rcItem.bottom,scale(d,8),scale(d,8));SelectObject(it->hDC,oldBrush);SelectObject(it->hDC,oldEdge);DeleteObject(brush);DeleteObject(edge);SetBkMode(it->hDC,TRANSPARENT);SetTextColor(it->hDC,it->CtlID==Save?RGB(20,20,20):RGB(240,242,245));wchar_t text[64]{};GetWindowTextW(it->hwndItem,text,64);RECT rect=it->rcItem;DrawTextW(it->hDC,text,-1,&rect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);if(controlfocus::visible(*it))controlfocus::draw(it->hDC,it->rcItem,d->dpi,it->CtlID==Save?RGB(35,25,17):RGB(235,237,240));return TRUE;}
+ bool hot=IsWindowEnabled(it->hwndItem) && GetPropW(it->hwndItem,hoverProperty);COLORREF bg=it->CtlID==Save?RGB(255,157,60):RGB(48,53,62);FillRect(it->hDC,&it->rcItem,it->CtlID==Save||it->CtlID==Cancel?d->bg:d->cardBrush);HBRUSH brush=CreateSolidBrush(bg);HPEN edge=CreatePen(PS_SOLID,1,hot?RGB(255,157,60):it->CtlID==Save?RGB(255,157,60):RGB(65,72,82));HGDIOBJ oldBrush=SelectObject(it->hDC,brush),oldEdge=SelectObject(it->hDC,edge);RoundRect(it->hDC,it->rcItem.left,it->rcItem.top,it->rcItem.right,it->rcItem.bottom,scale(d,8),scale(d,8));SelectObject(it->hDC,oldBrush);SelectObject(it->hDC,oldEdge);DeleteObject(brush);DeleteObject(edge);SetBkMode(it->hDC,TRANSPARENT);SetTextColor(it->hDC,it->CtlID==Save?RGB(20,20,20):RGB(240,242,245));wchar_t text[64]{};GetWindowTextW(it->hwndItem,text,64);RECT rect=it->rcItem;DrawTextW(it->hDC,text,-1,&rect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);if(controlfocus::visible(*it))controlfocus::draw(it->hDC,it->rcItem,d->dpi,it->CtlID==Save?RGB(35,25,17):RGB(235,237,240));return TRUE;}
 case WM_COMMAND:{
  int id=LOWORD(wp);
  if(id==ReportBug&&HIWORD(wp)==BN_CLICKED){
@@ -256,8 +315,8 @@ case WM_COMMAND:{
   if(d->transferProfiles)d->transferProfiles(w,id==ExportProfiles?ProfileTransfer::Export:ProfileTransfer::Import);
   return 0;
  }
- if(id==CheckUpdates){if(d->updatesAvailable){d->updatesRequested=true;DestroyWindow(w);}return 0;}if(id==Export){if(d->exportDiagnostics)d->exportDiagnostics(w);return 0;}if(id>=MonitorButton&&id<MonitorButton+6){SendDlgItemMessageW(w,Monitor,CB_SETCURSEL,id-MonitorButton,0);redraw(w,MonitorButton,6);return 0;}if(id==Monitor&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,MonitorButton,6);return 0;}if(id>=CornerButton&&id<CornerButton+4){SendDlgItemMessageW(w,Corner,CB_SETCURSEL,id-CornerButton,0);redraw(w,CornerButton,4);return 0;}if(id==Corner&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,CornerButton,4);return 0;}if(id==Save){int i=static_cast<int>(SendDlgItemMessageW(w,Monitor,CB_GETCURSEL,0,0));d->value.monitor=i>=0&&static_cast<size_t>(i)<d->monitors.size()?d->monitors[i]:L"";const wchar_t* ids[]={L"TopLeft",L"TopRight",L"BottomLeft",L"BottomRight"};int c=static_cast<int>(SendDlgItemMessageW(w,Corner,CB_GETCURSEL,0,0));d->value.corner=ids[c>=0&&c<4?c:0];d->value.minimize=SendDlgItemMessageW(w,Tray,BM_GETCHECK,0,0)==BST_CHECKED?L"Tray":L"Taskbar";d->value.exitAfterLaunch=SendDlgItemMessageW(w,ExitAfter,BM_GETCHECK,0,0)==BST_CHECKED;if(d->updatesAvailable)d->value.automaticUpdates=SendDlgItemMessageW(w,AutoUpdates,BM_GETCHECK,0,0)==BST_CHECKED;d->value.language=SendDlgItemMessageW(w,Language,CB_GETCURSEL,0,0)==1?L"en":L"de";d->autostart=SendDlgItemMessageW(w,Auto,BM_GETCHECK,0,0)==BST_CHECKED;d->accepted=true;DestroyWindow(w);return 0;}if(id==Cancel||id==IDCANCEL){DestroyWindow(w);return 0;}break;}
-case WM_CLOSE:DestroyWindow(w);return 0;case WM_DESTROY:DeleteObject(d->font);DeleteObject(d->bold);DeleteObject(d->bg);d->font=nullptr;d->bg=nullptr;d->window=nullptr;return 0;}return DefWindowProcW(w,m,wp,lp);}
+ if(id==CheckUpdates){if(d->updatesAvailable){d->updatesRequested=true;DestroyWindow(w);}return 0;}if(id==Export){if(d->exportDiagnostics)d->exportDiagnostics(w);return 0;}if(id>=MonitorButton&&id<MonitorButton+6){SendDlgItemMessageW(w,Monitor,CB_SETCURSEL,id-MonitorButton,0);redraw(w,MonitorButton,6);return 0;}if(id==Monitor&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,MonitorButton,6);return 0;}if(id>=PositionButton&&id<PositionButton+positionCount){SendDlgItemMessageW(w,Position,CB_SETCURSEL,id-PositionButton,0);redraw(w,PositionButton,positionCount);return 0;}if(id==Position&&HIWORD(wp)==CBN_SELCHANGE){redraw(w,PositionButton,positionCount);return 0;}if(id==Save){int i=static_cast<int>(SendDlgItemMessageW(w,Monitor,CB_GETCURSEL,0,0));d->value.monitor=i>=0&&static_cast<size_t>(i)<d->monitors.size()?d->monitors[i]:L"";const bool right=SendDlgItemMessageW(w,Position,CB_GETCURSEL,0,0)==1;d->value.corner=positionIds[right?1:0];d->value.minimize=SendDlgItemMessageW(w,Tray,BM_GETCHECK,0,0)==BST_CHECKED?L"Tray":L"Taskbar";d->value.exitAfterLaunch=SendDlgItemMessageW(w,ExitAfter,BM_GETCHECK,0,0)==BST_CHECKED;if(d->updatesAvailable)d->value.automaticUpdates=SendDlgItemMessageW(w,AutoUpdates,BM_GETCHECK,0,0)==BST_CHECKED;d->value.language=SendDlgItemMessageW(w,Language,CB_GETCURSEL,0,0)==1?L"en":L"de";d->autostart=SendDlgItemMessageW(w,Auto,BM_GETCHECK,0,0)==BST_CHECKED;d->accepted=true;DestroyWindow(w);return 0;}if(id==Cancel||id==IDCANCEL){DestroyWindow(w);return 0;}break;}
+case WM_CLOSE:DestroyWindow(w);return 0;case WM_DESTROY:DeleteObject(d->font);DeleteObject(d->bold);DeleteObject(d->bg);DeleteObject(d->cardBrush);DeleteObject(d->cardPen);d->font=nullptr;d->bg=nullptr;d->window=nullptr;return 0;}return DefWindowProcW(w,m,wp,lp);}
 }
 bool show(HWND owner,profiles::Settings& settings,bool& autostart,void (*exportDiagnostics)(HWND),bool* checkUpdates,
           void (*transferProfiles)(HWND, ProfileTransfer)){

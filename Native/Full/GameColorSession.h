@@ -8,7 +8,7 @@ namespace gamecolors {
 enum class Vendor { None, AMD, NVIDIA };
 Vendor detect(amdgamecolors::Values& defaults,amdgamecolors::Limits& limits);
 enum class ApplyResult {
- Applied, Unsupported, PendingRestore, BackupFailure, ApplyFailed, RollbackFailed
+ Applied, Unchanged, Unsupported, PendingRestore, BackupFailure, ApplyFailed, RollbackFailed
 };
 enum class RestoreResult { Restored, NothingSaved, Failed };
 

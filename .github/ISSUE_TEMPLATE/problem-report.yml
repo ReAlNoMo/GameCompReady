@@ -9,6 +9,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        Report suspected security vulnerabilities through the private route in the [security policy](https://github.com/ReAlNoMo/GameCompReady/security/policy).
+
         People with repository access can read this report. In a public repository, anyone can read it. Review your text and remove personal information, credentials and private paths before submitting. Keep complete diagnostic reports on your PC.
   - type: input
     id: version

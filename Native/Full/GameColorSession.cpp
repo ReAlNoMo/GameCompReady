@@ -174,6 +174,18 @@ bool restoreChecked(const Backend& backend,const Snapshot& baseline) {
  return writeHardware(backend,baseline) && inspectHardware(backend,current,limits) && sameState(current,baseline);
 }
 
+ApplyResult applyChecked(const Backend& backend,const Snapshot& before,const Snapshot& target,
+                         const Snapshot& original) {
+ Snapshot current;
+ Limits limits{};
+ if (!inspectHardware(backend,current,limits) || !sameState(current,before) ||
+     !canRestore(current,limits,original) || !withinLimits(target.values,limits))
+  return ApplyResult::Unsupported;
+ if (writeHardware(backend,target) && inspectHardware(backend,current,limits) && sameState(current,target))
+  return ApplyResult::Applied;
+ return restoreChecked(backend,before) ? ApplyResult::ApplyFailed : ApplyResult::RollbackFailed;
+}
+
 const Backend amdBackend{amdgamecolors::inspect,amdgamecolors::apply};
 const Backend nvidiaBackend{nvidiagamecolors::inspect,nvidiagamecolors::apply};
 const Backend legacyBackend{amdgamecolors::inspectLegacy,amdgamecolors::applyLegacy};
@@ -194,43 +206,44 @@ ApplyResult apply(const std::wstring& path,const Values& values,const Backend& b
  const File lock(lockSession(path));
  if (!lock.valid() || !regularFile(lock.value) || !backend.inspect || !backend.apply)
   return ApplyResult::BackupFailure;
- {
-  const File existing(openBackup(path));
-  const DWORD openError=existing.valid()?ERROR_SUCCESS:GetLastError();
-  if (existing.valid()) return ApplyResult::PendingRestore;
-  if (openError!=ERROR_FILE_NOT_FOUND && openError!=ERROR_PATH_NOT_FOUND)
-   return ApplyResult::BackupFailure;
+ const File existing(openBackup(path));
+ const DWORD existingError=existing.valid()?ERROR_SUCCESS:GetLastError();
+ Snapshot original;
+ const auto status=readBackup(existing,existingError,original);
+ if (status!=BackupStatus::Missing && status!=BackupStatus::Valid)
+  return ApplyResult::BackupFailure;
+
+ Snapshot before;
+ Limits limits{};
+ if (!inspectHardware(backend,before,limits) || !validIdentity(before.identity) ||
+     !withinLimits(before.values,limits))
+  return ApplyResult::Unsupported;
+ if (status==BackupStatus::Valid && !canRestore(before,limits,original))
+  return ApplyResult::PendingRestore;
+
+ Snapshot target=before;
+ for(std::size_t i=0;i<values.size();++i)
+  if(before.controls&(1u<<i))target.values[i]=values[i];
+ if(!withinLimits(target.values,limits))return ApplyResult::Unsupported;
+ if(before.controls&1u)target.temperatureEnabled=before.temperatureEnabled || target.values[0]!=before.values[0];
+ if (sameState(before,target)) return ApplyResult::Unchanged;
+ if (status==BackupStatus::Valid) {
+  // Keep the first desktop snapshot and roll back a failed write to the colors before this attempt.
+  return applyChecked(backend,before,target,original);
  }
 
- Snapshot baseline;
- Limits limits{};
- if (!inspectHardware(backend,baseline,limits) || !validIdentity(baseline.identity) ||
-     !withinLimits(baseline.values,limits))
-  return ApplyResult::Unsupported;
- Snapshot target=baseline;
- for(std::size_t i=0;i<values.size();++i)
-  if(baseline.controls&(1u<<i))target.values[i]=values[i];
- if(!withinLimits(target.values,limits))return ApplyResult::Unsupported;
- if(baseline.controls&1u)target.temperatureEnabled=baseline.temperatureEnabled || target.values[0]!=baseline.values[0];
- if (sameState(baseline,target)) return ApplyResult::Applied;
-
- const auto published=publishBackup(path,baseline);
+ const auto published=publishBackup(path,before);
  if (published!=PublishResult::Published)
   return published==PublishResult::AlreadyExists ? ApplyResult::PendingRestore : ApplyResult::BackupFailure;
  const File backup(openBackup(path));
  const DWORD openError=backup.valid()?ERROR_SUCCESS:GetLastError();
  Snapshot persisted;
- if (readBackup(backup,openError,persisted)!=BackupStatus::Valid || !sameState(persisted,baseline))
+ if (readBackup(backup,openError,persisted)!=BackupStatus::Valid || !sameState(persisted,before))
   return ApplyResult::BackupFailure;
 
- Snapshot current;
- if (!inspectHardware(backend,current,limits) || !sameState(current,baseline)) {
-  return removeBackup(backup) ? ApplyResult::Unsupported : ApplyResult::BackupFailure;
- }
- if (writeHardware(backend,target) && inspectHardware(backend,current,limits) && sameState(current,target))
-  return ApplyResult::Applied;
- return restoreChecked(backend,baseline) && removeBackup(backup) ?
-        ApplyResult::ApplyFailed : ApplyResult::RollbackFailed;
+ const auto result=applyChecked(backend,before,target,persisted);
+ if (result==ApplyResult::Applied || result==ApplyResult::RollbackFailed) return result;
+ return removeBackup(backup) ? result : ApplyResult::BackupFailure;
 }
 
 namespace {

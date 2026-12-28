@@ -285,9 +285,9 @@ int main() {
    view.setAudioOutputs(endpoints,L"speakers",{L"Headphones",gameaudio::OutputSource::Current});
    assert(findLabel(window,L"STATIC",L"Game Custom Audio"));
    const HWND originalAudio=findLabel(window,L"STATIC",L"Headphones");
-   const HWND originalMode=findLabel(window,L"STATIC",L"2560 × 1440 · 200 Hz");
+   const HWND originalSettings=findLabel(window,L"STATIC",L"Original Settings");
    assert(originalAudio&&GetParent(originalAudio)==findControl(window,gui::DisplayPane));
-   if(originalMode)assert(SendMessageW(originalMode,WM_GETFONT,0,0)==SendMessageW(originalAudio,WM_GETFONT,0,0));
+   assert(originalSettings&&SendMessageW(originalSettings,WM_GETFONT,0,0)==SendMessageW(originalAudio,WM_GETFONT,0,0));
    HWND speakers=findControl(window,gui::AudioFirst+1);
    HWND headphones=findControl(window,gui::AudioFirst+2);
    HWND toggle=findLabel(window,L"BUTTON",L"Choose audio output for gaming:");

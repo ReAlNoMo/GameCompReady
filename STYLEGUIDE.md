@@ -38,7 +38,7 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 - Use orange for primary actions and red for destructive ones. Give the same action the same symbol across views.
 - Draw action symbols as scalable project artwork. Match stroke weight, rounding, size and optical centering. Check normal, hover, focus and disabled states at 96 DPI and above.
 - Use category symbols at 16 logical pixels. A window represents game platforms and FACEIT, a gamepad represents games, four tiles represent desktop tools and a speech bubble represents voice chat. Use light strokes with an orange accent. Dim both colors for disabled rows.
-- Use the play triangle and four corners for RUN and the application icon. Draw action icons, chevrons and checkmarks as project artwork. Show numbered displays in their detected arrangement and mark the selected starting corner inside a window symbol.
+- Use the play triangle and four corners for RUN and the application icon. Draw action icons, chevrons and checkmarks as project artwork. Show numbered displays in their detected arrangement and mark the selected left or right starting side with a vertical strip inside the window symbol.
 
 - Place the 18-logical-pixel app scan icon beside the localized label. Use a light window outline and an orange circular arrow. Keep the two colors visible on hover and dim both when scanning is unavailable.
 - Give each flag in the language switch a thin, muted light-gray border so its dark areas stay distinct from the button background.
@@ -68,17 +68,18 @@ Use text or a symbol alongside color to convey state. Check contrast in normal, 
 
 ### Game Custom Audio
 
-- Match the warm background and orange border of Game Custom Resolution. Carry the card background through its labels and radio rows. Use the same padding and heading style as Main Display. Directly below **Game Custom Audio**, show the original Windows multimedia output in the same 21-logical-pixel bold style as the original resolution. Wrap long device names to the card width. Measure the device name, status and instruction so each has room at the active DPI and in both languages.
+- Match the warm background and orange border of Game Custom Resolution. Carry the card background through its labels and radio rows. Use the same padding and heading style as Main Display. Directly below **Game Custom Audio**, show the original Windows multimedia output in 16-logical-pixel bold type. Wrap long device names to the card width. Measure the device name, status and instruction so each has room at the active DPI and in both languages.
 - Show the saved multimedia output while a restore snapshot exists. Before a snapshot exists, show the current Windows multimedia default. Use a short localized status under the bold value to identify the saved or current state, prompt the user to reconnect a saved device, or explain when the original output cannot be read.
 - Below the status, use a localized **Choose audio output for gaming:** row with the same right/down chevron and keyboard focus cue as the game color editor. Start collapsed. The row contains the prompt and the chevron. When expanded, start the radio group with **Keep Windows Default** and use an orange dot for the selected output. If the chosen device is unavailable, keep its entry selected and disabled in the expanded group.
 
 ## Dropdowns and dialogs
 
 - Main window and Settings dropdowns share the same dark style, corner rounding, right-aligned chevron, height, padding, hover and focus treatment. Check readability in both languages and at different DPI settings.
+- Use matching 560-logical-pixel dialogs for Settings and Info, with dark cards, 12-pixel padding and gaps, and orange semibold headings. In Settings, group monitor and starting position together, and place language beside launcher behavior. Keep Diagnostics, Profiles and optional Updates in separate cards with Save and Cancel in the footer.
 - Settings, Info and the unsaved profile confirmation are modal. Center them over the main window on its display, fit them to the work area, and fall back to the main display if the original display is unavailable. Use the launcher icon in the title bar and taskbar.
 - In the unsaved profile confirmation, use an orange heading, an orange Save button, a muted red Discard action and a neutral Cancel button. Give Cancel initial keyboard focus.
 - Keep the selected scale on small work areas. Use a scrollbar to make all content reachable and scroll the focused control into view when navigating by keyboard.
-- In Info, show games and apps, the detection note, game resolution, tools and recommendations, in that order. Sort entries within each group. Give Dual Monitor Tools and Intelligent Standby List Cleaner separate headings and descriptions. Name the tool's purpose, a concrete use and any setup it requires.
+- In Info, place the publisher and a keyboard-accessible link to the official repository below the title. Then show games and apps, game resolution, game colors, game audio, recommended tools and game updates, in that order. Put Games and Apps in matching cards. Place the scan notice beneath the list inside the Apps card in secondary text. Group the three settings in one card with a thin divider between entries and keep each description brief. Sort entries within each group. Give Dual Monitor Tools and Intelligent Standby List Cleaner separate full-width cards stacked vertically under Recommended Tools. Use a matching full-width card for Game Updates. Name the tool's purpose, a concrete use and any setup it requires.
 - In Diagnostics, explain the local export and show the URL opened by **Report a bug**. Keep the address readable and copyable on small displays.
 
 ## Verification

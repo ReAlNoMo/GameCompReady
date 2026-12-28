@@ -1,4 +1,5 @@
 #include "SettingsDialog.h"
+#include "ModalLayout.h"
 #include <commctrl.h>
 #include <cassert>
 #include <cstdio>
@@ -88,12 +89,13 @@ void CALLBACK checkDiagnosticScaling(HWND,UINT,UINT_PTR timer,DWORD){
 struct Search { HWND owner; HWND tooltip=nullptr; };
 BOOL CALLBACK findTooltip(HWND h,LPARAM p){auto& s=*reinterpret_cast<Search*>(p);wchar_t name[80]{};GetClassNameW(h,name,80);if(std::wstring(name)==TOOLTIPS_CLASSW && GetWindow(h,GW_OWNER)==s.owner){s.tooltip=h;return FALSE;}return TRUE;}
 std::wstring tipText(HWND tooltip,HWND dialog,int id){wchar_t text[512]{};TOOLINFOW t{};t.cbSize=static_cast<UINT>(sizeof(TOOLINFOW)-sizeof(void*));t.uFlags=TTF_IDISHWND;t.hwnd=dialog;t.uId=reinterpret_cast<UINT_PTR>(GetDlgItem(dialog,id));t.lpszText=text;SendMessageW(tooltip,TTM_GETTEXTW,0,reinterpret_cast<LPARAM>(&t));return text;}
-void CALLBACK check(HWND,UINT,UINT_PTR timer,DWORD){HWND dialog=findSettings();if(!dialog)return;KillTimer(nullptr,timer);Search search{dialog};EnumThreadWindows(GetCurrentThreadId(),findTooltip,reinterpret_cast<LPARAM>(&search));assert(search.tooltip);checkDiagnosticSection(dialog);const wchar_t* de[]={L"Startposition: oben links",L"Startposition: oben rechts",L"Startposition: unten links",L"Startposition: unten rechts"};const wchar_t* en[]={L"Start position: top left",L"Start position: top right",L"Start position: bottom left",L"Start position: bottom right"};for(int i=0;i<4;i++)assert(tipText(search.tooltip,dialog,220+i)==(english?en[i]:de[i]));if(GetDlgItem(dialog,200)){auto text=tipText(search.tooltip,dialog,200);assert(text.find(english?L"Launcher monitor 1":L"Launcher-Monitor 1")!=std::wstring::npos);}for(int id:{101,102,104,103,105,106,107,112,220,221,222,223}){HWND control=GetDlgItem(dialog,id);assert(control);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(GetPropW(control,L"CS2SettingsHover"));SendMessageW(control,WM_MOUSELEAVE,0,0);assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,FALSE);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,TRUE);}verified=true;PostMessageW(dialog,WM_CLOSE,0,0);}
+void CALLBACK check(HWND,UINT,UINT_PTR timer,DWORD){HWND dialog=findSettings();if(!dialog)return;KillTimer(nullptr,timer);Search search{dialog};EnumThreadWindows(GetCurrentThreadId(),findTooltip,reinterpret_cast<LPARAM>(&search));assert(search.tooltip);checkDiagnosticSection(dialog);assert(SendDlgItemMessageW(dialog,102,CB_GETCOUNT,0,0)==2);assert(!GetDlgItem(dialog,222)&&!GetDlgItem(dialog,223));const wchar_t* de[]={L"Startposition: links",L"Startposition: rechts"};const wchar_t* en[]={L"Start position: left",L"Start position: right"};for(int i=0;i<2;i++){wchar_t choice[16]{};SendDlgItemMessageW(dialog,102,CB_GETLBTEXT,i,reinterpret_cast<LPARAM>(choice));assert(std::wstring(choice)==(english?(i?L"Right":L"Left"):(i?L"Rechts":L"Links")));assert(tipText(search.tooltip,dialog,220+i)==(english?en[i]:de[i]));}if(GetDlgItem(dialog,200)){auto text=tipText(search.tooltip,dialog,200);assert(text.find(english?L"Launcher monitor 1":L"Launcher-Monitor 1")!=std::wstring::npos);}for(int id:{101,102,104,103,105,106,107,112,220,221}){HWND control=GetDlgItem(dialog,id);assert(control);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(GetPropW(control,L"CS2SettingsHover"));SendMessageW(control,WM_MOUSELEAVE,0,0);assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,FALSE);SendMessageW(control,WM_MOUSEMOVE,0,MAKELPARAM(4,4));assert(!GetPropW(control,L"CS2SettingsHover"));EnableWindow(control,TRUE);}verified=true;PostMessageW(dialog,WM_CLOSE,0,0);}
 void CALLBACK checkPositionButtons(HWND,UINT,UINT_PTR timer,DWORD){
  HWND dialog=findSettings();
  if(!dialog)return;
  KillTimer(nullptr,timer);
- for(int i=0;i<4;++i){
+ assert(SendDlgItemMessageW(dialog,102,CB_GETCURSEL,0,0)==1);
+ for(int i=0;i<2;++i){
   assert(GetDlgItem(dialog,220+i));
   SendMessageW(dialog,WM_COMMAND,220+i,0);
   assert(SendDlgItemMessageW(dialog,102,CB_GETCURSEL,0,0)==i);
@@ -141,6 +143,41 @@ void CALLBACK checkUpdateOptions(HWND,UINT,UINT_PTR timer,DWORD){
  SendMessageW(dialog,WM_COMMAND,updateAction,0);
 }
 
+void CALLBACK checkCardLayout(HWND,UINT,UINT_PTR timer,DWORD){
+ HWND dialog=findSettings();
+ if(!dialog)return;
+ KillTimer(nullptr,timer);
+ for(UINT dpi:{96u,120u,144u,192u}){
+  RECT anchor{};
+  GetWindowRect(dialog,&anchor);
+  SendMessageW(dialog,WM_DPICHANGED,MAKEWPARAM(dpi,dpi),reinterpret_cast<LPARAM>(&anchor));
+  LONG lastBottom=0;
+  for(int id:{119,120,121,123,124,125}){
+   const auto heading=GetDlgItem(dialog,id);
+   RECT bounds{};
+   assert(heading&&GetWindowRect(heading,&bounds));
+   assert(id==119||lastBottom<bounds.top);
+   lastBottom=bounds.bottom;
+   HDC dc=GetDC(heading);
+   assert(dc);
+   SendMessageW(dialog,WM_CTLCOLORSTATIC,reinterpret_cast<WPARAM>(dc),reinterpret_cast<LPARAM>(heading));
+   assert(GetBkColor(dc)==modal::cardBackground&&GetTextColor(dc)==modal::sectionAccent);
+   ReleaseDC(heading,dc);
+  }
+  RECT client{};
+  GetClientRect(dialog,&client);
+  SendMessageW(dialog,WM_VSCROLL,SB_BOTTOM,0);
+  SendMessageW(dialog,WM_HSCROLL,SB_RIGHT,0);
+  for(int id:{106,107}){
+   RECT bounds{};
+   assert(GetWindowRect(GetDlgItem(dialog,id),&bounds));
+   MapWindowPoints(nullptr,dialog,reinterpret_cast<POINT*>(&bounds),2);
+   assert(bounds.top>=0&&bounds.bottom<=client.bottom&&bounds.right<=client.right);
+  }
+ }
+ PostMessageW(dialog,WM_CLOSE,0,0);
+}
+
 }
 int main(){INITCOMMONCONTROLSEX init{sizeof(init),ICC_WIN95_CLASSES};assert(InitCommonControlsEx(&init));HWND owner=CreateWindowExW(0,L"STATIC",L"",WS_OVERLAPPEDWINDOW,0,0,200,100,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);assert(owner);for(int language=0;language<2;language++){english=language!=0;verified=false;profiles::Settings settings;settings.language=english?L"en":L"de";bool autostart=false;assert(SetTimer(nullptr,0,20,check));settingsdialog::show(owner,settings,autostart);assert(verified);}for(int action:{110,106,IDCANCEL}){
  updateAction=action;
@@ -171,9 +208,14 @@ int main(){INITCOMMONCONTROLSEX init{sizeof(init),ICC_WIN95_CLASSES};assert(Init
  assert(SetTimer(nullptr,0,20,checkProfileTransfers));
  assert(!settingsdialog::show(owner,transfer,autostart,nullptr,nullptr,captureTransfer));
  assert(profileTransfers==2);
+ bool requested=false;
+ assert(SetTimer(nullptr,0,20,checkCardLayout));
+ assert(!settingsdialog::show(owner,transfer,autostart,nullptr,&requested,captureTransfer));
+ assert(!requested&&profileTransfers==2);
 
  profiles::Settings positions;
+ positions.corner=L"BottomRight";
  assert(SetTimer(nullptr,0,20,checkPositionButtons));
  assert(settingsdialog::show(owner,positions,autostart));
- assert(positions.corner==L"BottomRight");
+ assert(positions.corner==L"TopRight");
  DestroyWindow(owner);}
