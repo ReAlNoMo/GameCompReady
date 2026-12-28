@@ -22,7 +22,7 @@ Wenn du am selben PC arbeitest und spielst, brauchst du die Programme für deine
 
 ## 🚀 Erste Schritte
 
-1. **GameCompReady öffnen.** Lade das ZIP von [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) herunter. Entpacke das vollständige Archiv und öffne `GameCompReady.exe` unter 64-Bit-Windows. Installiere Spiele und zugehörige Clients separat.
+1. **GameCompReady öffnen.** Lade das ZIP von [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases) herunter. Entpacke das vollständige Archiv und öffne `GameCompReady.exe` unter 64-Bit-Windows ohne Administratorrechte. Installiere Spiele und zugehörige Clients separat.
 2. **Ein Profil speichern.** Wähle unter **Spiele** ein Spiel sowie den Sprachchat und die Werkzeuge für die Sitzung. Die Kästen **Benutzerdefinierte Spielauflösung** und **Benutzerdefinierte Spielfarben** zeigen das ausgewählte Spiel. GameCompReady wählt bei Bedarf die zugehörige Spieleplattform mit aus. Speichere das Profil für deine nächsten Sitzungen.
 3. **Die Spielsitzung starten.** Wähle dein Profil und klicke auf **RUN**. Nimm für eine FACEIT-Sitzung **FACEIT** und **FACEIT Anti-Cheat** ins Profil auf. Melde dich bei Bedarf im Anti-Cheat an. Im **Startprotokoll** siehst du, was bereits läuft und wo deine Hilfe gefragt ist. Mit **Start abbrechen** stoppst du die übrigen Schritte. GameCompReady versucht, die betroffenen Einstellungen wiederherzustellen.
 
@@ -48,9 +48,16 @@ Die aktuellen Builds sind unsigniert. Die Codesignierung ist für eine spätere 
 
 ## 🎮 Was in dein Profil passt
 
-- **🎯 Spiele und Plattformen.** Wähle aus Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X und CrossFire. Die Anleitung nennt die [unterstützten Editionen und Anzeigeoptionen](Native/Full/Anleitung.md#spiele-und-anzeige).
-- **💬 Sprachchat.** Starte Discord, Dorion, Vesktop, TeamSpeak 3 oder TeamSpeak 6 zusammen mit deinem Spiel. So ist der Sprachchat schon offen, wenn du dem Kanal deines Teams beitreten willst.
+Ein Profil kann die verfügbaren Programme aus der folgenden Liste in beliebiger Kombination starten. Dazu kannst du höchstens ein Spiel auswählen.
+
+- **🎯 Spiele.** Wähle Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X oder CrossFire. [Unterstützte Editionen und Anzeigeoptionen](Native/Full/Anleitung.md#spiele-und-anzeige)
+- **Plattformen.** Wähle Steam, Riot Client oder Ubisoft Connect. Wenn ein Spiel eine Plattform benötigt, wählt GameCompReady sie automatisch aus. Die Steam-Ausgabe von Rainbow Six Siege X braucht Steam und Ubisoft Connect.
+- **FACEIT.** Füge FACEIT und FACEIT Anti-Cheat als separate Einträge hinzu. Wenn du Anti-Cheat zusammen mit einem Spiel auswählst, wartet GameCompReady vor dem Spielstart auf die bestätigte Verbindung.
+- **💬 Sprachchat.** Starte Discord, TeamSpeak 3 oder TeamSpeak 6 zusammen mit deinem Spiel. Dorion und Vesktop findest du unter **Sprachchat - Alternativen**.
 - **🛠️ Windows-Werkzeuge.** Mit einer in **Dual Monitor Tools** eingerichteten Tastenkombination kannst du den Mauszeiger auf deinem Hauptmonitor festsetzen. So holt dich ein versehentlicher Klick auf den zweiten Monitor nicht aus dem Spiel. **Intelligent Standby List Cleaner (ISLC)** kann den Windows-Standbycache leeren und bei Rucklern helfen, die mit dem Standbyspeicher zusammenhängen.
+- **Benutzerdefinierte Spielauflösung.** Übernimm die erkannte Auflösung des ausgewählten Spiels auf den Windows-Hauptmonitor, wenn Spiel und Anzeigemodus das zulassen. [Auflösung übernehmen und zurücksetzen](Native/Full/Anleitung.md#auflösung-übernehmen-und-anzeige-zurücksetzen)
+- **Benutzerdefinierte Spielfarben.** Speichere und aktiviere die Farbwerte für das ausgewählte Spiel am Hauptmonitor. Die verfügbaren Regler hängen vom Grafiktreiber ab. [Spielfarben einstellen und zurücksetzen](Native/Full/Anleitung.md#eigene-spielfarben)
+- **Benutzerdefinierte Spielaudioausgabe.** Wähle einen Windows-Wiedergabeausgang, etwa deinen Kopfhörer, oder behalte den aktuellen Windows-Standard. Die Auswahl gilt für diesen PC und bleibt beim Profilexport außen vor. [Audioausgang wählen und wiederherstellen](Native/Full/Anleitung.md#audioausgang-auswählen)
 
 ### Ausstehende Live-Tests
 
@@ -61,7 +68,7 @@ GameCompReady führt diese Spiele und Clients im Katalog. Ob der Start über Gam
 - CrossFire
 - Overwatch 2 (Steam erforderlich)
 - PUBG: Battlegrounds (Steam erforderlich)
-- Rainbow Six Siege X (Ubisoft Connect erforderlich)
+- Rainbow Six Siege X (Steam und Ubisoft Connect für die Steam-Ausgabe, Ubisoft Connect für die unterstützte eigenständige Ausgabe)
 - Riot Client
 - Ubisoft Connect
 - VALORANT (Riot Client erforderlich)

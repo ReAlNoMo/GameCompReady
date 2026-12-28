@@ -22,7 +22,7 @@ If you work and play on the same PC, keep the match setup out of your workday. L
 
 ## 🚀 Getting started
 
-1. **Open GameCompReady.** Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases). Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows. Install your games and their clients separately.
+1. **Open GameCompReady.** Download the ZIP from [GitHub Releases](https://github.com/ReAlNoMo/GameCompReady/releases). Extract the complete archive and open `GameCompReady.exe` on 64-bit Windows without administrator rights. Install your games and their clients separately.
 2. **Save a profile.** Select one game under **Games** and the voice chat and tools you want for that session. **Game Custom Resolution** and **Game Custom Colors** show the selected game. GameCompReady includes the required game platform where applicable. Save the profile so you can reuse it later.
 3. **Start your session.** Choose the profile and press **RUN**. For a FACEIT session, include **FACEIT** and **FACEIT Anti-Cheat**. If prompted, sign in to Anti-Cheat. The **Launch Log** shows what's already running and what needs your attention. Use **Cancel launch** to stop the remaining steps. GameCompReady attempts to restore affected settings.
 
@@ -48,9 +48,16 @@ The current builds are unsigned. Code signing is planned for a later release. Op
 
 ## 🎮 What you can put in a profile
 
-- **🎯 Games and platforms.** Choose from Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X and CrossFire. See the [supported editions and display options](Native/Full/Guide.md#games-and-display).
-- **💬 Voice chat.** Start Discord, Dorion, Vesktop, TeamSpeak 3 or TeamSpeak 6 alongside your game so you can join your team's channel when you're ready.
+A profile can launch any combination of the available apps below, with up to one game.
+
+- **🎯 Games.** Choose Counter-Strike 2, PUBG: Battlegrounds, Apex Legends, Call of Duty, Overwatch 2, VALORANT, Rainbow Six Siege X or CrossFire. [Supported editions and display options](Native/Full/Guide.md#games-and-display)
+- **Platforms.** Select Steam, Riot Client or Ubisoft Connect. When a game requires a platform, GameCompReady selects it automatically. The Steam edition of Rainbow Six Siege X requires both Steam and Ubisoft Connect.
+- **FACEIT.** Add FACEIT and FACEIT Anti-Cheat as separate entries. If Anti-Cheat is selected alongside a game, GameCompReady waits until it confirms the connection before starting the game.
+- **💬 Voice chat.** Start Discord, TeamSpeak 3 or TeamSpeak 6 alongside your game. Dorion and Vesktop are listed under **Voice Chat - Alternatives**.
 - **🛠️ Windows tools.** With a shortcut configured in **Dual Monitor Tools**, you can lock the pointer to your main display so a stray click on a second monitor doesn't take you out of the game. **Intelligent Standby List Cleaner (ISLC)** can clear the Windows standby memory cache and may help if standby memory is contributing to stutter.
+- **Game Custom Resolution.** Enable the selected game's detected resolution on the Windows main display when the game and display mode support it. [Resolution setup and restore](Native/Full/Guide.md#apply-and-restore-the-display-mode)
+- **Game Custom Colors.** Save and enable color settings for the selected game on the main display. The available controls depend on the graphics driver. [Color setup and restore](Native/Full/Guide.md#game-custom-colors)
+- **Game Custom Audio.** Choose a Windows playback output, such as a headset, or keep the current Windows default. This choice is local to the PC and is omitted from profile exports. [Playback setup and restore](Native/Full/Guide.md#choose-a-playback-output)
 
 ### Live Testing Pending
 
@@ -61,7 +68,7 @@ These games and clients are listed in GameCompReady. Their launch through GameCo
 - CrossFire
 - Overwatch 2 (Steam required)
 - PUBG: Battlegrounds (Steam required)
-- Rainbow Six Siege X (Ubisoft Connect required)
+- Rainbow Six Siege X (Steam and Ubisoft Connect for the Steam edition, Ubisoft Connect for the supported standalone edition)
 - Riot Client
 - Ubisoft Connect
 - VALORANT (Riot Client required)
